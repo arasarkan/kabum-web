@@ -9,6 +9,7 @@ export class Match {
     this.direction = 1;
     this.round = 1;
     this.lastTask = null;
+    this.deck = [];
   }
 
   get current() { return this.players[this.turn]; }
@@ -39,14 +40,24 @@ export class Match {
     return p;
   }
 
-  /** Every kind of job is equally likely, however many jobs each kind has. */
+  /** Deals jobs like a shuffled deck: each one once before any comes back, never the same twice in a row. */
   pickTask(tasks) {
-    const pool = tasks.filter((t) => t.id !== this.lastTask);
-    const kinds = [...new Set(pool.map((t) => t.kind))];
-    const kind = kinds[Math.floor(this.rng() * kinds.length)];
-    const same = pool.filter((t) => t.kind === kind);
-    const task = same[Math.floor(this.rng() * same.length)];
+    let task;
+    while (!task) {
+      if (!this.deck.length) this.deck = this.shuffle(tasks.map((t) => t.id));
+      const id = this.deck.pop();
+      if (id !== this.lastTask || tasks.length === 1) task = tasks.find((t) => t.id === id);
+      else this.deck.unshift(id); // goes to the bottom of the deck instead
+    }
     this.lastTask = task.id;
     return task;
+  }
+
+  shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
   }
 }

@@ -9,6 +9,7 @@ import { TASKS } from './tasks.js';
 import { askMic, askMotion, stopMic } from './sensors.js';
 import { audio, isMuted, play, setMuted } from './sound.js';
 import { setLanguage, t } from './strings.js';
+import { startStats, track } from './stats.js';
 
 const app = document.getElementById('app');
 const pauseBox = document.getElementById('pause');
@@ -55,7 +56,17 @@ function show(kind, color, html) {
   app.style.setProperty('--bg', color);
   app.innerHTML = html;
   app.scrollTop = 0;
+  wireMenu();
   return (selector) => app.querySelector(selector);
+}
+
+/** Top-left house button; mid-game it asks first. */
+const MENU = `<button class="menu" aria-label="${'%'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg></button>`;
+const menuButton = () => MENU.replace('%', t.menu);
+
+function wireMenu() {
+  const b = app.querySelector('.menu');
+  if (b) tap(b, () => (match && !match.winner ? askLeave() : home()));
 }
 
 function tap(el, fn) {
@@ -92,7 +103,8 @@ function home() {
     <ol>${t.steps.map((s) => `<li>${s}</li>`).join('')}</ol>
     <button class="big">${t.play}</button>
     <p class="desk">${t.onPhone}</p>
-    <div class="corner"><button class="plain language">${t.otherLanguage}</button><button class="plain mute"></button></div>`);
+    <div class="corner"><button class="plain language">${t.otherLanguage}</button><button class="plain mute"></button></div>
+    <a class="credit" href="https://github.com/arasarkan" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>arasarkan</a>`);
   tap($('.big'), lobby);
   tap($('.language'), () => {
     setLanguage(t.code === 'tr' ? 'en' : 'tr');
@@ -116,6 +128,7 @@ function muteButton(el) {
 
 function lobby() {
   const $ = show('lobby', '#ffd21f', `
+    ${menuButton()}
     <h2>${t.who}</h2>
     <p>${t.pickSeats}</p>
     <div class="cast"></div>
@@ -162,6 +175,7 @@ async function begin() {
   if (settings.mic) await askMic(audio());
   keepAwake();
   match = new Match(seats);
+  track(`game-start-${seats.length}p`);
   if (!history.state?.playing) history.pushState({ playing: true }, '');
   ready();
 }
@@ -169,6 +183,7 @@ async function begin() {
 function ready() {
   const p = match.current;
   const $ = show('ready', COLORS[p.id], `
+    ${menuButton()}
     <p class="over">${t.round(match.round)}</p>
     ${character(p.id)}
     <h2>${t.begins(name(p))}</h2>
@@ -261,6 +276,7 @@ function explode() {
   play.boom();
   navigator.vibrate?.([300, 80, 200]);
   const $ = show('boom', '#ff3f5f', `
+    ${menuButton()}
     <div class="stage">${burst()}${character(p.id, 'boom')}</div>
     <h2 aria-label="${t.boom}">${letters(t.boom)}</h2>
     <p>${p.lives > 0 ? t.exploded(name(p)) : t.out(name(p))}</p>
@@ -275,8 +291,10 @@ function won() {
   stopMic();
   wakeLock?.release?.();
   play.win();
+  track('game-finished');
   const scraps = Array.from({ length: 36 }, (_, i) => `<i style="--x:${(i * 61) % 100}%;--d:${(i % 9) * 0.22}s;--c:${CONFETTI[i % 5]};--s:${8 + (i % 4) * 4}px"></i>`).join('');
   const $ = show('won', COLORS[p.id], `
+    ${menuButton()}
     <div class="confetti" aria-hidden="true">${scraps}</div>
     <p class="over">${t.winner}</p>
     ${character(p.id)}
@@ -292,6 +310,7 @@ function won() {
 async function share(el) {
   const url = location.origin + location.pathname;
   try {
+    track('share');
     if (navigator.share) await navigator.share({ title: document.title, text: t.shareText, url });
     else {
       await navigator.clipboard.writeText(`${t.shareText} ${url}`);
@@ -318,6 +337,19 @@ function pause() {
   muteButton(pauseBox.querySelector('.mute'));
   pauseBox.showModal();
 }
+/** Between rounds there is no fuse to pause, only this question. */
+function askLeave() {
+  pauseBox.innerHTML = `<h2>${t.leave}</h2><p>${t.leaveNote}</p>
+    <button class="big">${t.stay}</button>
+    <button class="plain quit">${t.quit}</button>`;
+  pauseBox.querySelector('.big').onclick = () => pauseBox.close();
+  pauseBox.querySelector('.quit').onclick = () => {
+    pauseBox.close();
+    home();
+  };
+  pauseBox.showModal();
+}
+
 pauseBox.addEventListener('close', () => { if (fuse) fuse.paused = false; });
 
 // The phone's back button pauses a burning round instead of leaving the page.
@@ -368,3 +400,4 @@ setMuted(saved.muted ?? false);
 setLanguage(saved.language ?? (navigator.language?.startsWith('tr') ? 'tr' : 'en'));
 home();
 requestAnimationFrame(loop);
+startStats();

@@ -214,10 +214,6 @@ export const TASKS = [
     start: (area, api) => tableJob(area, api, t.three(pick(t.lists))),
   },
   {
-    id: 'act', kind: 'table',
-    start: (area, api) => tableJob(area, api, pick(t.acts)),
-  },
-  {
     id: 'twister', kind: 'table',
     start: (area, api) => tableJob(area, api, pick(t.twisters), true),
   },

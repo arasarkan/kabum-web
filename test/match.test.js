@@ -38,12 +38,22 @@ test('two players always pass to each other', () => {
   assert.equal(m.current, first);
 });
 
-test('every kind of task comes up about as often', () => {
+test('every task comes up once before any comes back', () => {
   const m = new Match(['a', 'b'], seeded(9));
-  const tasks = [...'abcdefgh'].map((id) => ({ id, kind: 'touch' })).concat([{ id: 'x', kind: 'sound' }, { id: 'y', kind: 'sound' }]);
-  let sound = 0;
-  for (let i = 0; i < 2000; i++) if (m.pickTask(tasks).kind === 'sound') sound++;
-  assert.ok(sound > 850 && sound < 1150, String(sound));
+  const tasks = [...'abcdefghij'].map((id) => ({ id }));
+  for (let deal = 0; deal < 30; deal++) {
+    const seen = new Set();
+    for (let i = 0; i < tasks.length; i++) seen.add(m.pickTask(tasks).id);
+    assert.equal(seen.size, tasks.length);
+  }
+});
+
+test('a task that is switched off is never dealt', () => {
+  const m = new Match(['a', 'b'], seeded(3));
+  const all = [...'abcdef'].map((id) => ({ id }));
+  m.pickTask(all);
+  const some = all.slice(0, 3);
+  for (let i = 0; i < 50; i++) assert.ok(some.includes(m.pickTask(some)));
 });
 
 test('tasks do not repeat back to back and fuses stay in range', () => {
