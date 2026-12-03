@@ -1,14 +1,29 @@
 # Kabum
 
-**Oyna / Play:** https://arasarkan.github.io/kabum-web/
+A pass-the-phone party game for 2–8 players. There's a bomb, a hidden fuse and one phone going round the table.
 
-Telefonu elden ele verdiğiniz parti oyunu, 2–8 kişi. A pass-the-phone party game.
+**▶ Play: https://arasarkan.github.io/kabum-web/**
 
-- `npm run dev`: bilgisayarda geliştir
-- `npm run phone`: aynı Wi-Fi'daki telefonda dene (HTTPS)
-- `npm test`: testler
-- `npm run build`: `dist/` klasörüne yayın sürümü. `main` dalına her gönderimde GitHub Pages kendisi yayınlar; başka yerde yayınlarken `.env` içindeki `VITE_SITE_URL` adresini doldur.
+![Kabum screens](docs/screens.png)
 
-`src/match.js` kurallar, `src/tasks.js` görevler, `src/strings.js` metinler, `src/art.js` çizimler, `src/main.js` ekranlar.
+## How it works
 
-Yazı tipleri Titan One ve Baloo 2 (SIL Open Font License).
+1. Pick your characters in seating order.
+2. Whoever holds the phone gets a quick job: cut the right wire, shake it, shout, draw a circle, pop the balloons…
+3. Finish it and hand the phone to the next person. Nobody knows when the fuse runs out.
+4. If it goes off in your hands, you lose a life. Last one standing wins.
+
+There are 25 mini-games. Some use the phone's motion sensors or microphone; both can be turned off. The microphone only measures loudness and nothing is recorded. It runs in the browser in Turkish or English, with no install, no account and no ads.
+
+## Running it locally
+
+```
+npm install
+npm run dev     # on your computer
+npm run phone   # on a phone on the same Wi-Fi (HTTPS, needed for sensors)
+npm test
+```
+
+Every push to `main` is deployed to GitHub Pages.
+
+Made by [@arasarkan](https://github.com/arasarkan). Fonts: Titan One and Baloo 2 (SIL Open Font License).
