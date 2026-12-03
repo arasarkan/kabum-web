@@ -1,0 +1,370 @@
+import '@fontsource/titan-one/latin.css';
+import '@fontsource/titan-one/latin-ext.css';
+import '@fontsource/baloo-2/latin-600.css';
+import '@fontsource/baloo-2/latin-ext-600.css';
+import './style.css';
+import { COLORS, bomb, burst, character, heart } from './art.js';
+import { LIVES, Match } from './match.js';
+import { TASKS } from './tasks.js';
+import { askMic, askMotion, stopMic } from './sensors.js';
+import { audio, isMuted, play, setMuted } from './sound.js';
+import { setLanguage, t } from './strings.js';
+
+const app = document.getElementById('app');
+const pauseBox = document.getElementById('pause');
+
+const KIND_COLOR = { touch: '#ffd21f', motion: '#3fc1f7', sound: '#ff7fb4', table: '#7fd65a' };
+const CONFETTI = ['#ff3f5f', '#3fc1f7', '#7fd65a', '#fff8ea', '#b58cff'];
+const SKIP_COST = 3;
+const MISTAKE_COST = 2;
+
+const saved = load();
+const settings = { motion: saved.motion ?? true, mic: saved.mic ?? true };
+let seats = (saved.seats ?? []).filter((id) => COLORS[id]);
+let match = null;
+let fuse = null; // the burning bomb: { left, total, mood, tick, odd, quiet, paused }
+let cleanup = null; // of the current screen
+let frameFns = []; // of the current task
+let wakeLock = null;
+
+// ---------- helpers ----------
+
+function load() {
+  try { return JSON.parse(localStorage.getItem('kabum')) ?? {}; } catch { return {}; }
+}
+
+function save() {
+  try {
+    localStorage.setItem('kabum', JSON.stringify({ ...settings, seats, language: t.code, muted: isMuted() }));
+  } catch { /* private browsing: nothing is remembered */ }
+}
+
+const name = (p) => t.characters[p.id][0];
+
+/** Wobbly lettering: every letter sits a little differently. */
+const letters = (text) => `<span aria-hidden="true">${[...text].map((c, i) => `<i style="--r:${[-5, 4, -2, 6, -4, 3][i % 6]}deg;--y:${[0, 4, -3, 2, -2, 5][i % 6]}px">${c === ' ' ? '&nbsp;' : c}</i>`).join('')}</span>`;
+
+const lives = (p) => `<span class="lives" role="img" aria-label="${t.livesLeft(p.lives)}">${Array.from({ length: LIVES }, (_, i) => heart(i < p.lives)).join('')}</span>`;
+
+/** Replaces the whole screen and returns a selector for its parts. */
+function show(kind, color, html) {
+  cleanup?.();
+  cleanup = null;
+  frameFns = [];
+  app.className = kind;
+  app.style.setProperty('--bg', color);
+  app.innerHTML = html;
+  app.scrollTop = 0;
+  return (selector) => app.querySelector(selector);
+}
+
+function tap(el, fn) {
+  el.addEventListener('click', () => { audio(); play.tap(); fn(); });
+}
+
+function after(ms, fn) {
+  const timer = setTimeout(fn, ms);
+  cleanup = () => clearTimeout(timer);
+}
+
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* the screen may dim, the game still works */ }
+}
+
+/** On phones: no browser bars, and no rotating while the phone is tilted about. */
+async function fillScreen() {
+  if (!matchMedia('(pointer: coarse)').matches) return;
+  try {
+    await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+    await screen.orientation?.lock?.('portrait');
+  } catch { /* not offered here */ }
+}
+
+// ---------- menus ----------
+
+function home() {
+  match = fuse = null;
+  stopMic();
+  wakeLock?.release?.();
+  const $ = show('home', '#ff5a3c', `
+    <h1 aria-label="${t.title.join('')}">${t.title.map(letters).join('')}</h1>
+    ${bomb('calm')}
+    <ol>${t.steps.map((s) => `<li>${s}</li>`).join('')}</ol>
+    <button class="big">${t.play}</button>
+    <p class="desk">${t.onPhone}</p>
+    <div class="corner"><button class="plain language">${t.otherLanguage}</button><button class="plain mute"></button></div>`);
+  tap($('.big'), lobby);
+  tap($('.language'), () => {
+    setLanguage(t.code === 'tr' ? 'en' : 'tr');
+    save();
+    home();
+  });
+  muteButton($('.mute'));
+}
+
+function muteButton(el) {
+  const draw = () => { el.textContent = isMuted() ? t.soundOff : t.soundOn; };
+  el.onclick = () => {
+    audio();
+    setMuted(!isMuted());
+    save();
+    play.tap();
+    draw();
+  };
+  draw();
+}
+
+function lobby() {
+  const $ = show('lobby', '#ffd21f', `
+    <h2>${t.who}</h2>
+    <p>${t.pickSeats}</p>
+    <div class="cast"></div>
+    <div class="switches">
+      <button data-key="motion">${t.motion}</button>
+      <button data-key="mic">${t.mic}</button>
+    </div>
+    <p class="note">${t.micNote}</p>
+    <button class="big"></button>`);
+  const draw = () => {
+    $('.cast').innerHTML = Object.entries(COLORS).map(([id, color]) => {
+      const n = seats.indexOf(id) + 1;
+      return `<button data-id="${id}" aria-pressed="${n > 0}" style="--c:${color}">${character(id)}<span>${t.characters[id][0]}</span>${n ? `<b>${n}</b>` : ''}</button>`;
+    }).join('');
+    for (const b of app.querySelectorAll('.switches button')) b.setAttribute('aria-pressed', settings[b.dataset.key]);
+    $('.note').hidden = !settings.mic;
+    $('.big').disabled = seats.length < 2;
+    $('.big').textContent = seats.length < 2 ? t.needTwo : t.start(seats.length);
+  };
+  $('.cast').addEventListener('click', (e) => {
+    const id = e.target.closest('button')?.dataset.id;
+    if (!id) return;
+    audio();
+    play.tap();
+    seats = seats.includes(id) ? seats.filter((s) => s !== id) : [...seats, id];
+    save();
+    draw();
+  });
+  for (const b of app.querySelectorAll('.switches button')) {
+    tap(b, () => {
+      settings[b.dataset.key] = !settings[b.dataset.key];
+      save();
+      draw();
+    });
+  }
+  tap($('.big'), begin);
+  draw();
+}
+
+async function begin() {
+  app.querySelector('.big').disabled = true;
+  fillScreen();
+  if (settings.motion) await askMotion();
+  if (settings.mic) await askMic(audio());
+  keepAwake();
+  match = new Match(seats);
+  if (!history.state?.playing) history.pushState({ playing: true }, '');
+  ready();
+}
+
+function ready() {
+  const p = match.current;
+  const $ = show('ready', COLORS[p.id], `
+    <p class="over">${t.round(match.round)}</p>
+    ${character(p.id)}
+    <h2>${t.begins(name(p))}</h2>
+    <p>${match.direction > 0 ? t.forward : t.backward}</p>
+    <button class="big">${t.light}</button>`);
+  tap($('.big'), () => {
+    const total = match.fuse();
+    fuse = { left: total, total, tick: 0, odd: false, mood: 'calm', quiet: false, paused: false };
+    task();
+  });
+}
+
+// ---------- the round ----------
+
+function availableTasks() {
+  return TASKS.filter((job) => (!job.needs || job.needs())
+    && (job.kind !== 'motion' || settings.motion)
+    && (job.kind !== 'sound' || settings.mic));
+}
+
+function task() {
+  const p = match.current, job = match.pickTask(availableTasks()), [title, hint] = t.tasks[job.id];
+  const $ = show(`task ${job.kind}`, KIND_COLOR[job.kind], `
+    <header>${character(p.id)}<b>${name(p)}</b>${lives(p)}<button class="pause" aria-label="${t.pause}"></button></header>
+    <h2>${title}</h2>
+    <p>${hint}</p>
+    <div class="area"></div>
+    <div class="meter" hidden><i></i></div>
+    <footer><div class="fuse">${bomb(fuse.mood)}</div><button class="skip">${t.skip} <small>${t.skipCost}</small></button></footer>`);
+  fuse.quiet = job.kind === 'sound'; // ticking would spoil the microphone tasks
+  let over = false;
+  const api = {
+    done() {
+      if (over || !fuse) return;
+      over = true;
+      play.good();
+      navigator.vibrate?.(60);
+      pass();
+    },
+    oops() {
+      if (over || !fuse) return;
+      play.bad();
+      navigator.vibrate?.([40, 40, 40]);
+      fuse.left -= MISTAKE_COST;
+      app.classList.remove('wrong');
+      void app.offsetWidth; // restart the shake
+      app.classList.add('wrong');
+    },
+    every: (fn) => frameFns.push(fn),
+    meter(v) {
+      if (over) return;
+      $('.meter').hidden = false;
+      $('.meter i').style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`;
+    },
+  };
+  $('.pause').addEventListener('click', pause);
+  tap($('.skip'), () => {
+    if (over || !fuse) return;
+    over = true;
+    fuse.left -= SKIP_COST;
+    if (fuse.left > 0) task();
+  });
+  cleanup = job.start($('.area'), api) ?? null;
+}
+
+/** The bomb keeps burning while it changes hands; it is the giver's until the receiver taps. */
+function pass() {
+  const to = match.nextPlayer;
+  fuse.quiet = false;
+  const $ = show('pass', COLORS[to.id], `
+    <button class="take">
+      <h2>${t.giveTo(t.characters[to.id][1])}</h2>
+      ${character(to.id, 'worried')}
+      <span class="big">${t.taken}</span>
+    </button>
+    <div class="fuse">${bomb(fuse.mood)}</div>`);
+  let armed = false;
+  after(350, () => { armed = true; }); // the last tap of a task must not count as taking it
+  $('.take').addEventListener('click', () => {
+    if (!armed || !fuse) return;
+    play.tap();
+    match.pass();
+    task();
+  });
+}
+
+function explode() {
+  fuse = null;
+  const p = match.explode();
+  play.boom();
+  navigator.vibrate?.([300, 80, 200]);
+  const $ = show('boom', '#ff3f5f', `
+    <div class="stage">${burst()}${character(p.id, 'boom')}</div>
+    <h2 aria-label="${t.boom}">${letters(t.boom)}</h2>
+    <p>${p.lives > 0 ? t.exploded(name(p)) : t.out(name(p))}</p>
+    <ul>${match.players.map((q) => `<li class="${q.lives ? '' : 'out'}">${character(q.id, q.lives ? 'happy' : 'boom')}${lives(q)}</li>`).join('')}</ul>
+    <button class="big" disabled>${t.next}</button>`);
+  after(900, () => { $('.big').disabled = false; });
+  tap($('.big'), () => (match.winner ? won() : ready()));
+}
+
+function won() {
+  const p = match.winner;
+  stopMic();
+  wakeLock?.release?.();
+  play.win();
+  const scraps = Array.from({ length: 36 }, (_, i) => `<i style="--x:${(i * 61) % 100}%;--d:${(i % 9) * 0.22}s;--c:${CONFETTI[i % 5]};--s:${8 + (i % 4) * 4}px"></i>`).join('');
+  const $ = show('won', COLORS[p.id], `
+    <div class="confetti" aria-hidden="true">${scraps}</div>
+    <p class="over">${t.winner}</p>
+    ${character(p.id)}
+    <h2 aria-label="${name(p)}">${letters(name(p))}</h2>
+    <button class="big">${t.again}</button>
+    <button class="plain share">${t.share}</button>
+    <button class="plain change">${t.changePlayers}</button>`);
+  tap($('.big'), begin);
+  tap($('.change'), lobby);
+  tap($('.share'), () => share($('.share')));
+}
+
+async function share(el) {
+  const url = location.origin + location.pathname;
+  try {
+    if (navigator.share) await navigator.share({ title: document.title, text: t.shareText, url });
+    else {
+      await navigator.clipboard.writeText(`${t.shareText} ${url}`);
+      el.textContent = t.copied;
+    }
+  } catch { /* cancelled */ }
+}
+
+// ---------- pausing ----------
+
+function pause() {
+  if (!fuse || fuse.paused) return;
+  fuse.paused = true;
+  pauseBox.innerHTML = `<h2>${t.paused}</h2>${bomb('calm')}
+    <button class="big">${t.resume}</button>
+    <button class="plain mute"></button>
+    <button class="plain quit">${t.quit}</button>`;
+  pauseBox.querySelector('.big').onclick = () => pauseBox.close();
+  pauseBox.querySelector('.quit').onclick = () => {
+    fuse = null;
+    pauseBox.close();
+    home();
+  };
+  muteButton(pauseBox.querySelector('.mute'));
+  pauseBox.showModal();
+}
+pauseBox.addEventListener('close', () => { if (fuse) fuse.paused = false; });
+
+// The phone's back button pauses a burning round instead of leaving the page.
+addEventListener('popstate', () => {
+  if (fuse) {
+    history.pushState({ playing: true }, '');
+    pause();
+  } else if (app.className !== 'home') home();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause();
+  else if (match && !match.winner) keepAwake();
+});
+
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- clock ----------
+
+const moodFor = (f) => (f < 0.22 ? 'panic' : f < 0.55 ? 'nervous' : 'calm');
+
+function burn(dt) {
+  fuse.left -= dt;
+  const f = Math.max(0, fuse.left / fuse.total), mood = moodFor(f);
+  if (mood !== fuse.mood) {
+    fuse.mood = mood;
+    const holder = app.querySelector('.fuse');
+    if (holder) holder.innerHTML = bomb(mood);
+  }
+  if ((fuse.tick -= dt) <= 0) {
+    fuse.tick = 0.22 + 0.75 * f;
+    fuse.odd = !fuse.odd;
+    if (!fuse.quiet) play.tick(fuse.odd);
+  }
+  if (fuse.left <= 0) explode();
+  else for (const fn of frameFns) fn(dt);
+}
+
+let before = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - before) / 1000);
+  before = now;
+  if (fuse && !fuse.paused) burn(dt);
+  requestAnimationFrame(loop);
+}
+
+setMuted(saved.muted ?? false);
+setLanguage(saved.language ?? (navigator.language?.startsWith('tr') ? 'tr' : 'en'));
+home();
+requestAnimationFrame(loop);
