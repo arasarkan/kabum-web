@@ -10,8 +10,8 @@ test('both languages have the same texts', () => {
 });
 
 test('headings avoid the one letter the display font lacks', () => {
-  const { title, tasks, characters, wires, lists, boom } = languages.tr;
-  for (const s of [...title, boom, ...wires, ...lists, ...Object.values(tasks).map((x) => x[0]), ...Object.values(characters).flat()]) {
+  const { title, tasks, characters, wires, lists, boom, acts, twisters, stop, left, right } = languages.tr;
+  for (const s of [...title, boom, stop, left, right, ...wires, ...lists, ...acts, ...twisters, ...Object.values(tasks).map((x) => x[0]), ...Object.values(characters).flat()]) {
     assert.ok(!s.includes('İ'), s);
   }
 });

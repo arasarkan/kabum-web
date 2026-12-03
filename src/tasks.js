@@ -4,6 +4,7 @@ import { loudness, sensors } from './sensors.js';
 import { COLORS, character } from './art.js';
 import { play } from './sound.js';
 import { t } from './strings.js';
+import { isRound } from './shapes.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const shuffle = (list) => {
@@ -35,6 +36,21 @@ function keep(api, seconds, ok, drain = 1) {
     if (kept >= seconds) api.done();
   });
 }
+
+/** A job the table judges: shows a prompt, the button wakes up after a moment. */
+function tableJob(area, api, text, long = false) {
+  const sign = document.createElement('p');
+  sign.className = long ? 'sign long' : 'sign small';
+  sign.textContent = text;
+  const b = button('big', t.approved);
+  b.disabled = true;
+  const timer = setTimeout(() => { b.disabled = false; }, 1800);
+  b.addEventListener('click', api.done);
+  area.append(sign, b);
+  return () => clearTimeout(timer);
+}
+
+const BALLOONS = ['#ff3f5f', '#3fc1f7', '#ffd21f', '#7fd65a', '#b58cff', '#ff8fc0', '#ffb52e'];
 
 const WIRE_COLORS = ['#ff3f5f', '#2d8cff', '#ffd21f', '#3fb950']; // same order as t.wires
 
@@ -195,16 +211,210 @@ export const TASKS = [
   },
   {
     id: 'say', kind: 'table',
+    start: (area, api) => tableJob(area, api, t.three(pick(t.lists))),
+  },
+  {
+    id: 'act', kind: 'table',
+    start: (area, api) => tableJob(area, api, pick(t.acts)),
+  },
+  {
+    id: 'twister', kind: 'table',
+    start: (area, api) => tableJob(area, api, pick(t.twisters), true),
+  },
+  {
+    id: 'pop', kind: 'touch',
     start(area, api) {
-      const sign = document.createElement('p');
-      sign.className = 'sign small';
-      sign.textContent = t.three(pick(t.lists));
-      const b = button('big', t.approved);
-      b.disabled = true;
-      const timer = setTimeout(() => { b.disabled = false; }, 1800);
-      b.addEventListener('click', api.done);
-      area.append(sign, b);
+      const sky = document.createElement('div');
+      sky.className = 'sky';
+      const total = 7;
+      let left = total;
+      for (let i = 0; i < total; i++) {
+        const b = button('balloon', '');
+        b.ariaLabel = String(i + 1);
+        b.style.cssText = `--x:${4 + ((i * 3) % total) * 11.5}%;--c:${BALLOONS[i]};--t:${2.6 + (i % 3) * 0.7}s;--d:${-i * 0.9}s`;
+        onTap(b, () => {
+          if (b.classList.contains('popped')) return;
+          play.tap();
+          b.classList.add('popped');
+          api.meter(1 - --left / total);
+          if (!left) api.done();
+        });
+        sky.append(b);
+      }
+      area.append(sky);
+    },
+  },
+  {
+    id: 'count', kind: 'touch',
+    start(area, api) {
+      const ids = Object.keys(COLORS), target = pick(ids);
+      let timer;
+      const round = () => {
+        area.replaceChildren();
+        const n = 2 + Math.floor(Math.random() * 5);
+        const others = ids.filter((id) => id !== target);
+        const faces = shuffle([...Array(n).fill(target), ...Array.from({ length: 9 - n }, () => pick(others))]);
+        const box = document.createElement('div');
+        box.className = 'crowd peek';
+        box.innerHTML = faces.map((id) => `<span class="face">${character(id)}</span>`).join('');
+        area.append(box);
+        timer = setTimeout(() => {
+          area.replaceChildren();
+          const sign = document.createElement('p');
+          sign.className = 'sign small';
+          sign.textContent = t.howMany(t.characters[target][0]);
+          const row = document.createElement('div');
+          row.className = 'scatter answers';
+          for (const k of shuffle([n, n + 1, n - 1, n + 2].filter((k) => k > 0))) {
+            const b = button('chip', k);
+            onTap(b, () => {
+              if (k === n) api.done();
+              else { api.oops(); round(); }
+            });
+            row.append(b);
+          }
+          area.append(sign, row);
+        }, 1700);
+      };
+      round();
       return () => clearTimeout(timer);
+    },
+  },
+  {
+    id: 'pairs', kind: 'touch',
+    start(area, api) {
+      const box = document.createElement('div');
+      box.className = 'cards';
+      const ids = shuffle(Object.keys(COLORS)).slice(0, 3);
+      let open = [], found = 0, timer;
+      for (const id of shuffle([...ids, ...ids])) {
+        const b = button('card', `<span>${character(id)}</span>`);
+        b.style.setProperty('--c', COLORS[id]);
+        onTap(b, () => {
+          if (open.length === 2 || b.classList.contains('up')) return;
+          play.tap();
+          b.classList.add('up');
+          open.push([b, id]);
+          if (open.length < 2) return;
+          const [[b1, a], [b2, c]] = open;
+          if (a === c) {
+            open = [];
+            api.meter(++found / 3);
+            if (found === 3) api.done();
+          } else {
+            timer = setTimeout(() => { b1.classList.remove('up'); b2.classList.remove('up'); open = []; }, 650);
+          }
+        });
+        box.append(b);
+      }
+      area.append(box);
+      return () => clearTimeout(timer);
+    },
+  },
+  {
+    id: 'math', kind: 'touch',
+    start(area, api) {
+      const ask = () => {
+        area.replaceChildren();
+        const times = Math.random() < 0.4;
+        const a = 2 + Math.floor(Math.random() * (times ? 8 : 15)), b = 2 + Math.floor(Math.random() * (times ? 8 : 15));
+        const answer = times ? a * b : a + b;
+        const sign = document.createElement('p');
+        sign.className = 'sign';
+        sign.textContent = `${a} ${times ? '×' : '+'} ${b}`;
+        const row = document.createElement('div');
+        row.className = 'scatter';
+        for (const k of shuffle([answer, answer + (times ? a : 1), answer - (times ? b : 2)])) {
+          const btn = button('chip', k);
+          onTap(btn, () => (k === answer ? api.done() : (api.oops(), ask())));
+          row.append(btn);
+        }
+        area.append(sign, row);
+      };
+      ask();
+    },
+  },
+  {
+    id: 'circle', kind: 'touch',
+    start(area, api) {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'board';
+      area.append(canvas);
+      const size = canvas.getBoundingClientRect().width || 280;
+      canvas.width = canvas.height = size * devicePixelRatio;
+      const g = canvas.getContext('2d');
+      g.scale(devicePixelRatio, devicePixelRatio);
+      g.lineWidth = 9;
+      g.lineCap = g.lineJoin = 'round';
+      g.strokeStyle = '#2a1840';
+      let points = [];
+      const at = (e) => {
+        const r = canvas.getBoundingClientRect();
+        return { x: ((e.clientX - r.left) / r.width) * size, y: ((e.clientY - r.top) / r.height) * size };
+      };
+      canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        g.clearRect(0, 0, size, size);
+        points = [at(e)];
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!points.length) return;
+        const p = at(e), q = points.at(-1);
+        g.beginPath();
+        g.moveTo(q.x, q.y);
+        g.lineTo(p.x, p.y);
+        g.stroke();
+        points.push(p);
+      });
+      canvas.addEventListener('pointerup', () => {
+        if (isRound(points, size)) api.done();
+        else if (points.length > 3) { play.bad(); canvas.classList.remove('nope'); void canvas.offsetWidth; canvas.classList.add('nope'); }
+        points = [];
+      });
+    },
+  },
+  {
+    id: 'needle', kind: 'touch',
+    start(area, api) {
+      const gauge = document.createElement('div');
+      gauge.className = 'gauge';
+      gauge.innerHTML = '<b></b><i></i>';
+      const stop = button('dome small', t.stop);
+      area.append(gauge, stop);
+      const [zone, needle] = gauge.children;
+      let from = 0.15 + Math.random() * 0.65, pos = 0, dir = 1, speed = 0.9;
+      zone.style.cssText = `left:${from * 100}%;width:17%`;
+      api.every((dt) => {
+        pos += dir * speed * dt;
+        if (pos > 1 || pos < 0) { dir = -dir; pos = Math.max(0, Math.min(1, pos)); }
+        needle.style.left = `${pos * 100}%`;
+      });
+      onTap(stop, () => {
+        if (pos >= from && pos <= from + 0.17) api.done();
+        else { api.oops(); speed *= 1.15; }
+      });
+    },
+  },
+  {
+    id: 'mash', kind: 'touch',
+    start(area, api) {
+      const row = document.createElement('div');
+      row.className = 'feet';
+      const sides = [button('dome small', t.left), button('dome small', t.right)];
+      let next = 0, steps = 0;
+      sides.forEach((b, side) => {
+        onTap(b, () => {
+          if (side !== next) return;
+          play.tap();
+          next = 1 - next;
+          sides.forEach((s, i) => s.classList.toggle('dim', i !== next));
+          api.meter(++steps / 20);
+          if (steps >= 20) api.done();
+        });
+        row.append(b);
+      });
+      sides[1].classList.add('dim');
+      area.append(row);
     },
   },
   {
@@ -264,6 +474,39 @@ export const TASKS = [
     },
   },
   {
+    id: 'pour', kind: 'motion', needs: tilt,
+    start(area, api) {
+      const glass = document.createElement('div');
+      glass.className = 'glass';
+      glass.innerHTML = '<i></i>';
+      area.append(glass);
+      let full = 0;
+      api.every((dt) => {
+        if (Math.abs(sensors.tilt.gamma) > 50) full += dt / 1.5;
+        glass.firstChild.style.transform = `scaleY(${Math.min(1, full)})`;
+        api.meter(full);
+        if (full >= 1) api.done();
+      });
+    },
+  },
+  {
+    id: 'candles', kind: 'sound', needs: mic,
+    start(area, api) {
+      const cake = document.createElement('div');
+      cake.className = 'cake';
+      cake.innerHTML = '<b></b><b></b><b></b>';
+      area.append(cake);
+      const flames = [...cake.children];
+      let blown = 0;
+      api.every((dt) => {
+        blown = Math.max(0, blown + (loudness() > 0.06 ? dt : -dt * 0.3));
+        flames.forEach((f, i) => f.classList.toggle('out', blown > (i + 1) * 0.4));
+        api.meter(blown / 1.2);
+        if (blown >= 1.2) api.done();
+      });
+    },
+  },
+  {
     id: 'shout', kind: 'sound', needs: mic,
     start(area, api) { keep(api, 1.1, () => loudness() > 0.12, 0.4); },
   },
@@ -272,3 +515,4 @@ export const TASKS = [
     start(area, api) { keep(api, 3, () => loudness() < 0.035, 2); },
   },
 ];
+

@@ -38,6 +38,14 @@ test('two players always pass to each other', () => {
   assert.equal(m.current, first);
 });
 
+test('every kind of task comes up about as often', () => {
+  const m = new Match(['a', 'b'], seeded(9));
+  const tasks = [...'abcdefgh'].map((id) => ({ id, kind: 'touch' })).concat([{ id: 'x', kind: 'sound' }, { id: 'y', kind: 'sound' }]);
+  let sound = 0;
+  for (let i = 0; i < 2000; i++) if (m.pickTask(tasks).kind === 'sound') sound++;
+  assert.ok(sound > 850 && sound < 1150, String(sound));
+});
+
 test('tasks do not repeat back to back and fuses stay in range', () => {
   const m = new Match(['a', 'b', 'c'], seeded(5));
   const tasks = ['x', 'y', 'z'].map((id) => ({ id }));

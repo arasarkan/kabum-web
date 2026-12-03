@@ -39,9 +39,13 @@ export class Match {
     return p;
   }
 
+  /** Every kind of job is equally likely, however many jobs each kind has. */
   pickTask(tasks) {
     const pool = tasks.filter((t) => t.id !== this.lastTask);
-    const task = pool[Math.floor(this.rng() * pool.length)];
+    const kinds = [...new Set(pool.map((t) => t.kind))];
+    const kind = kinds[Math.floor(this.rng() * kinds.length)];
+    const same = pool.filter((t) => t.kind === kind);
+    const task = same[Math.floor(this.rng() * same.length)];
     this.lastTask = task.id;
     return task;
   }
