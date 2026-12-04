@@ -10,6 +10,12 @@ import { askMic, askMotion, stopMic } from './sensors.js';
 import { audio, isMuted, play, setMuted } from './sound.js';
 import { setLanguage, t } from './strings.js';
 import { startStats, track } from './stats.js';
+import { Capacitor } from '@capacitor/core';
+import { Share } from '@capacitor/share';
+import { App } from '@capacitor/app';
+
+const inApp = Capacitor.isNativePlatform(); // the Play Store build; the app itself keeps the screen full and awake
+const SITE = 'https://arasarkan.github.io/kabum-web/';
 
 const app = document.getElementById('app');
 const pauseBox = document.getElementById('pause');
@@ -84,7 +90,7 @@ async function keepAwake() {
 
 /** On phones: no browser bars, and no rotating while the phone is tilted about. */
 async function fillScreen() {
-  if (!matchMedia('(pointer: coarse)').matches) return;
+  if (inApp || !matchMedia('(pointer: coarse)').matches) return;
   try {
     await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
     await screen.orientation?.lock?.('portrait');
@@ -308,10 +314,11 @@ function won() {
 }
 
 async function share(el) {
-  const url = location.origin + location.pathname;
+  const url = inApp ? SITE : location.origin + location.pathname;
   try {
     track('share');
-    if (navigator.share) await navigator.share({ title: document.title, text: t.shareText, url });
+    if (inApp) await Share.share({ title: 'Kabum', text: t.shareText, url });
+    else if (navigator.share) await navigator.share({ title: document.title, text: t.shareText, url });
     else {
       await navigator.clipboard.writeText(`${t.shareText} ${url}`);
       el.textContent = t.copied;
@@ -359,6 +366,17 @@ addEventListener('popstate', () => {
     pause();
   } else if (app.className !== 'home') home();
 });
+
+// In the app the phone's back button comes here instead: one step back, never straight out of a round.
+if (inApp) {
+  App.addListener('backButton', () => {
+    if (pauseBox.open) pauseBox.close();
+    else if (fuse) pause();
+    else if (app.className === 'home') App.exitApp();
+    else if (match && !match.winner) askLeave();
+    else home();
+  });
+}
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();

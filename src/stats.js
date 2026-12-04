@@ -1,6 +1,7 @@
 // Visitor counts through GoatCounter: no cookies, nothing personal, so no consent banner.
 // Off unless VITE_GOATCOUNTER is set, and never on the developer's own machine.
 const endpoint = import.meta.env.VITE_GOATCOUNTER;
+// The Android app is served from localhost too, so it never counts: the app collects nothing.
 const on = Boolean(endpoint) && !['localhost', '127.0.0.1'].includes(location.hostname);
 
 export function startStats() {
