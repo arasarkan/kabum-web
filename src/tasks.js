@@ -1,12 +1,46 @@
 // The little jobs; their titles and hints are in strings.js. Each start(area, api) builds its own toy in `area` and may return a cleanup.
 // api: done(), oops() (costs fuse time), every(fn) (called ~60×/s with dt), meter(0..1)
 import { loudness, sensors } from './sensors.js';
-import { COLORS, character } from './art.js';
+import { COLORS, bomb, character } from './art.js';
 import { play } from './sound.js';
 import { t } from './strings.js';
 import { isRound } from './shapes.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+/** A cheerful teapot over a tulip glass on its saucer. The pot turns around its middle (95, 70). */
+const TEA_SCENE = `<svg class="tea" viewBox="0 0 260 320" aria-hidden="true">
+  <defs><clipPath id="tulip"><path d="M126 140C126 175 140 185 140 205C140 228 130 245 132 275L188 275C190 245 180 228 180 205C180 185 194 175 194 140Z"/></clipPath></defs>
+  <g stroke="#2a1840" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="160" cy="292" rx="70" ry="13" fill="#2a1840"/>
+    <ellipse cx="160" cy="284" rx="70" ry="14" fill="#fff8ea"/>
+    <ellipse cx="160" cy="284" rx="44" ry="7" fill="none" stroke="#ff3f5f" stroke-width="4"/>
+    <g class="stream" style="opacity:0">
+      <line x1="159" y1="96" x2="159" y2="275" stroke-width="12"/>
+      <line x1="159" y1="96" x2="159" y2="275" stroke="#b8380f" stroke-width="5"/>
+    </g>
+    <path d="M126 140C126 175 140 185 140 205C140 228 130 245 132 275L188 275C190 245 180 228 180 205C180 185 194 175 194 140Z" fill="#e6f6ff" stroke="none"/>
+    <rect class="tea-fill" x="118" y="275" width="84" height="10" fill="#b8380f" stroke="none" clip-path="url(#tulip)"/>
+    <path d="M126 140C126 175 140 185 140 205C140 228 130 245 132 275L188 275C190 245 180 228 180 205C180 185 194 175 194 140Z" fill="none"/>
+    <path d="M137 152c0 14 6 22 9 30" fill="none" stroke="#fff" stroke-width="5" opacity=".9"/>
+    <g class="steam" style="opacity:0" fill="none" stroke="#fff8ea" stroke-width="5">
+      <path d="M150 128c-8-8 8-14 0-24"/><path d="M170 124c-8-8 8-14 0-24"/>
+    </g>
+    <g class="pot">
+      <path d="M126 76c14-2 24-12 34-28" fill="none" stroke-width="15"/>
+      <path d="M126 76c14-2 24-12 34-28" fill="none" stroke="#ff3f5f" stroke-width="6"/>
+      <path d="M58 56c-24 0-26 34-2 34" fill="none" stroke-width="13"/>
+      <path d="M58 56c-24 0-26 34-2 34" fill="none" stroke="#ffd21f" stroke-width="5"/>
+      <path d="M95 36c26 0 40 18 40 42s-16 34-40 34-40-10-40-34 14-42 40-42z" fill="#ff3f5f"/>
+      <path d="M70 40q25-14 50 0" fill="#ffd21f"/>
+      <circle cx="95" cy="28" r="7" fill="#ffd21f"/>
+      <circle cx="74" cy="62" r="5" fill="#fff8ea" stroke="none"/><circle cx="116" cy="92" r="4" fill="#fff8ea" stroke="none"/><circle cx="72" cy="94" r="3.5" fill="#fff8ea" stroke="none"/>
+      <circle cx="86" cy="76" r="4" fill="#2a1840" stroke="none"/><circle cx="104" cy="76" r="4" fill="#2a1840" stroke="none"/>
+      <path d="M88 86q7 7 14 0" fill="none" stroke-width="4"/>
+      <circle cx="80" cy="84" r="4" fill="#ff9fb0" stroke="none"/><circle cx="110" cy="84" r="4" fill="#ff9fb0" stroke="none"/>
+    </g>
+  </g>
+</svg>`;
 const shuffle = (list) => {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
@@ -472,16 +506,76 @@ export const TASKS = [
   {
     id: 'pour', kind: 'motion', needs: tilt,
     start(area, api) {
-      const glass = document.createElement('div');
-      glass.className = 'glass';
-      glass.innerHTML = '<i></i>';
-      area.append(glass);
+      area.insertAdjacentHTML('beforeend', TEA_SCENE);
+      const $ = (s) => area.querySelector(s);
+      const [pot, tea, stream, steam] = ['.pot', '.tea-fill', '.stream', '.steam'].map($);
       let full = 0;
       api.every((dt) => {
-        if (Math.abs(sensors.tilt.gamma) > 50) full += dt / 1.5;
-        glass.firstChild.style.transform = `scaleY(${Math.min(1, full)})`;
+        const lean = Math.min(1, Math.abs(sensors.tilt.gamma) / 50); // the pot leans as far as the phone does
+        pot.setAttribute('transform', `rotate(${lean * 40} 95 70)`);
+        const pouring = lean >= 1;
+        if (pouring) full = Math.min(1, full + dt / 1.5);
+        const top = 275 - full * 125;
+        tea.setAttribute('y', top);
+        tea.setAttribute('height', 285 - top);
+        stream.style.opacity = pouring ? 1 : 0;
+        for (const line of stream.children) line.setAttribute('y2', top);
         api.meter(full);
-        if (full >= 1) api.done();
+        if (full >= 1) {
+          steam.style.opacity = 1;
+          api.done();
+        }
+      });
+    },
+  },
+  {
+    id: 'whack', kind: 'touch',
+    start(area, api) {
+      const GOAL = 8;
+      const field = document.createElement('div');
+      field.className = 'field';
+      const ids = Object.keys(COLORS);
+      const holes = Array.from({ length: 9 }, (_, i) => {
+        const hole = document.createElement('div');
+        hole.className = 'hole';
+        const head = button('head', '');
+        head.ariaLabel = String(i + 1);
+        hole.append(head);
+        field.append(hole);
+        const state = { head, up: false, left: 0, bomb: false, hit: false };
+        onTap(head, () => {
+          if (!state.up || state.hit) return;
+          state.hit = true;
+          if (state.bomb) {
+            api.oops();
+            state.left = 0;
+            return;
+          }
+          play.tap();
+          head.innerHTML = character(state.id, 'boom');
+          state.left = 0.25;
+          api.meter(++hits / GOAL);
+          if (hits >= GOAL) api.done();
+        });
+        return state;
+      });
+      area.append(field);
+      let hits = 0, wait = 0.3;
+      api.every((dt) => {
+        for (const h of holes) {
+          if (h.up && (h.left -= dt) <= 0) {
+            h.up = false;
+            h.head.classList.remove('up');
+          }
+        }
+        if ((wait -= dt) > 0) return;
+        wait = 0.4 + Math.random() * 0.3;
+        const free = holes.filter((h) => !h.up && !h.head.classList.contains('up'));
+        if (!free.length) return;
+        const h = pick(free);
+        Object.assign(h, { up: true, hit: false, bomb: Math.random() < 0.2, id: pick(ids), left: 0.75 + Math.random() * 0.35 });
+        h.head.innerHTML = h.bomb ? bomb('nervous') : character(h.id);
+        h.head.classList.add('up');
       });
     },
   },

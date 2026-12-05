@@ -23,6 +23,7 @@ const pauseBox = document.getElementById('pause');
 const KIND_COLOR = { touch: '#ffd21f', motion: '#3fc1f7', sound: '#ff7fb4', table: '#7fd65a' };
 const CONFETTI = ['#ff3f5f', '#3fc1f7', '#7fd65a', '#fff8ea', '#b58cff'];
 const SKIP_COST = 3;
+const HANDOVER_TIME = 2; // seconds the receiver always gets to grab the phone
 const MISTAKE_COST = 2;
 
 const saved = load();
@@ -255,15 +256,21 @@ function task() {
   cleanup = job.start($('.area'), api) ?? null;
 }
 
-/** The bomb keeps burning while it changes hands; it is the giver's until the receiver taps. */
+/**
+ * Finishing the job hands the bomb over: from here on it is the receiver's, so a slow
+ * "Got it" only costs the one who is slow. They always get a moment to grab it.
+ */
 function pass() {
-  const to = match.nextPlayer;
+  match.pass();
+  const to = match.current;
   fuse.quiet = false;
+  fuse.left = Math.max(fuse.left, HANDOVER_TIME);
   const $ = show('pass', COLORS[to.id], `
     <button class="take">
       <h2>${t.giveTo(t.characters[to.id][1])}</h2>
       ${character(to.id, 'worried')}
       <span class="big">${t.taken}</span>
+      <p>${t.yoursNow}</p>
     </button>
     <div class="fuse">${bomb(fuse.mood)}</div>`);
   let armed = false;
@@ -271,7 +278,6 @@ function pass() {
   $('.take').addEventListener('click', () => {
     if (!armed || !fuse) return;
     play.tap();
-    match.pass();
     task();
   });
 }

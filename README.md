@@ -13,7 +13,7 @@ A pass-the-phone party game for 2–8 players. There's a bomb, a hidden fuse and
 3. Finish it and hand the phone to the next person. Nobody knows when the fuse runs out.
 4. If it goes off in your hands, you lose a life. Last one standing wins.
 
-There are 25 mini-games. Some use the phone's motion sensors or microphone; both can be turned off. The microphone only measures loudness and nothing is recorded. It runs in the browser in Turkish or English, with no install, no account and no ads.
+There are 26 mini-games. Some use the phone's motion sensors or microphone; both can be turned off. The microphone only measures loudness and nothing is recorded. It runs in the browser in Turkish or English, with no install, no account and no ads.
 
 ## Running it locally
 
