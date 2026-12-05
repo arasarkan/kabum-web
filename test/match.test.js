@@ -68,3 +68,24 @@ test('tasks do not repeat back to back and fuses stay in range', () => {
     assert.ok(f >= 25 && f <= 43);
   }
 });
+
+test('the spread stays even across matches that share a history', () => {
+  const history = { played: {}, last: null };
+  const tasks = [...'abcdefghijklmnop'].map((id) => ({ id }));
+  const r = seeded(11);
+  for (let game = 0; game < 40; game++) {
+    const m = new Match(['a', 'b'], r, history);
+    for (let i = Math.floor(r() * 9) + 2; i > 0; i--) m.pickTask(tasks);
+  }
+  const counts = Object.values(history.played);
+  assert.ok(Math.max(...counts) - Math.min(...counts) <= 1);
+});
+
+test('a task switched back on catches up without a streak', () => {
+  const history = { played: {}, last: null };
+  const all = [...'abcdef'].map((id) => ({ id }));
+  const m = new Match(['a', 'b'], seeded(4), history);
+  for (let i = 0; i < 60; i++) m.pickTask(all.slice(1));
+  const run = Array.from({ length: 12 }, () => m.pickTask(all).id);
+  assert.ok(run.filter((id) => id === 'a').length <= 3);
+});

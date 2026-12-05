@@ -5,6 +5,7 @@ import '@fontsource/baloo-2/latin-ext-600.css';
 import './style.css';
 import { COLORS, bomb, burst, character, heart } from './art.js';
 import { LIVES, Match } from './match.js';
+import { confetti } from './confetti.js';
 import { TASKS } from './tasks.js';
 import { askMic, askMotion, stopMic } from './sensors.js';
 import { audio, isMuted, play, setMuted } from './sound.js';
@@ -21,7 +22,6 @@ const app = document.getElementById('app');
 const pauseBox = document.getElementById('pause');
 
 const KIND_COLOR = { touch: '#ffd21f', motion: '#3fc1f7', sound: '#ff7fb4', table: '#7fd65a' };
-const CONFETTI = ['#ff3f5f', '#3fc1f7', '#7fd65a', '#fff8ea', '#b58cff'];
 const SKIP_COST = 3;
 const HANDOVER_TIME = 2; // seconds the receiver always gets to grab the phone
 const MISTAKE_COST = 2;
@@ -41,6 +41,19 @@ function load() {
   try { return JSON.parse(localStorage.getItem('kabum')) ?? {}; } catch { return {}; }
 }
 
+/** How often each job has been dealt on this phone, so games stay evenly mixed from one match to the next. */
+function loadDeck() {
+  try {
+    const d = JSON.parse(localStorage.getItem('kabum-deck'));
+    if (d && typeof d.played === 'object') return d;
+  } catch { /* fall through */ }
+  return { played: {}, last: null };
+}
+const deck = loadDeck();
+function saveDeck() {
+  try { localStorage.setItem('kabum-deck', JSON.stringify(deck)); } catch { /* not remembered */ }
+}
+
 function save() {
   try {
     localStorage.setItem('kabum', JSON.stringify({ ...settings, seats, language: t.code, muted: isMuted() }));
@@ -50,7 +63,7 @@ function save() {
 const name = (p) => t.characters[p.id][0];
 
 /** Wobbly lettering: every letter sits a little differently. */
-const letters = (text) => `<span aria-hidden="true">${[...text].map((c, i) => `<i style="--r:${[-5, 4, -2, 6, -4, 3][i % 6]}deg;--y:${[0, 4, -3, 2, -2, 5][i % 6]}px">${c === ' ' ? '&nbsp;' : c}</i>`).join('')}</span>`;
+const letters = (text) => `<span aria-hidden="true">${[...text].map((c, i) => `<i style="--n:${i};--r:${[-5, 4, -2, 6, -4, 3][i % 6]}deg;--y:${[0, 4, -3, 2, -2, 5][i % 6]}px">${c === ' ' ? '&nbsp;' : c}</i>`).join('')}</span>`;
 
 const lives = (p) => `<span class="lives" role="img" aria-label="${t.livesLeft(p.lives)}">${Array.from({ length: LIVES }, (_, i) => heart(i < p.lives)).join('')}</span>`;
 
@@ -181,7 +194,7 @@ async function begin() {
   if (settings.motion) await askMotion();
   if (settings.mic) await askMic(audio());
   keepAwake();
-  match = new Match(seats);
+  match = new Match(seats, Math.random, deck);
   track(`game-start-${seats.length}p`);
   if (!history.state?.playing) history.pushState({ playing: true }, '');
   ready();
@@ -213,6 +226,7 @@ function availableTasks() {
 
 function task() {
   const p = match.current, job = match.pickTask(availableTasks()), [title, hint] = t.tasks[job.id];
+  saveDeck();
   const $ = show(`task ${job.kind}`, KIND_COLOR[job.kind], `
     <header>${character(p.id)}<b>${name(p)}</b>${lives(p)}<button class="pause" aria-label="${t.pause}"></button></header>
     <h2>${title}</h2>
@@ -298,22 +312,36 @@ function explode() {
   tap($('.big'), () => (match.winner ? won() : ready()));
 }
 
+const CROWN = `<svg class="crown" viewBox="0 0 120 78" aria-hidden="true"><g stroke="#2a1840" stroke-width="5" stroke-linejoin="round">
+  <path d="M10 62 6 18l28 22L60 6l26 34 28-22-4 44z" fill="#ffd21f"/><path d="M14 54h92" fill="none" stroke-opacity=".25"/>
+  <rect x="9" y="58" width="102" height="15" rx="5" fill="#ffb52e"/>
+  <circle cx="60" cy="38" r="8" fill="#ff3f5f"/><circle cx="31" cy="48" r="5.5" fill="#3fc1f7"/><circle cx="89" cy="48" r="5.5" fill="#7fd65a"/>
+  <circle cx="6" cy="16" r="5" fill="#fff8ea"/><circle cx="60" cy="5" r="5" fill="#fff8ea"/><circle cx="114" cy="16" r="5" fill="#fff8ea"/></g>
+  <path d="M20 30 24 52" stroke="#fff8ea" stroke-width="4" stroke-linecap="round" opacity=".7"/></svg>`;
+
 function won() {
   const p = match.winner;
   stopMic();
   wakeLock?.release?.();
   play.win();
   track('game-finished');
-  const scraps = Array.from({ length: 36 }, (_, i) => `<i style="--x:${(i * 61) % 100}%;--d:${(i % 9) * 0.22}s;--c:${CONFETTI[i % 5]};--s:${8 + (i % 4) * 4}px"></i>`).join('');
+  const others = match.players.filter((q) => q !== p);
   const $ = show('won', COLORS[p.id], `
     ${menuButton()}
-    <div class="confetti" aria-hidden="true">${scraps}</div>
-    <p class="over">${t.winner}</p>
-    ${character(p.id)}
+    <p class="ribbon"><i></i><i></i><span>${t.winner}</span></p>
+    <button class="champ" aria-label="${name(p)}"><span class="glow"></span>${CROWN}${character(p.id)}</button>
     <h2 aria-label="${name(p)}">${letters(name(p))}</h2>
+    <ul class="losers" aria-hidden="true">${others.map((q) => `<li>${character(q.id, 'boom')}</li>`).join('')}</ul>
     <button class="big">${t.again}</button>
-    <button class="plain share">${t.share}</button>
-    <button class="plain change">${t.changePlayers}</button>`);
+    <div class="row"><button class="plain share">${t.share}</button><button class="plain change">${t.changePlayers}</button></div>`);
+  // confetti cannons from both bottom corners, a pop behind the winner, then a second volley
+  const party = confetti(app), w = innerWidth, h = innerHeight;
+  party.burst(0, h, -Math.PI / 3, 90, 1500, 0.5);
+  party.burst(w, h, -Math.PI * 2 / 3, 90, 1500, 0.5);
+  const fromChamp = (count) => { const r = $('.champ')?.getBoundingClientRect(); if (r) party.burst(r.left + r.width / 2, r.top + r.height / 2, -Math.PI / 2, count, 1100, 2.6); };
+  setTimeout(() => fromChamp(60), 350);
+  setTimeout(() => { party.burst(0, h * 0.75, -Math.PI / 4, 50, 1300, 0.5); party.burst(w, h * 0.75, -Math.PI * 3 / 4, 50, 1300, 0.5); }, 1100);
+  tap($('.champ'), () => { play.good(); fromChamp(40); });
   tap($('.big'), begin);
   tap($('.change'), lobby);
   tap($('.share'), () => share($('.share')));

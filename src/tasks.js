@@ -84,6 +84,16 @@ function tableJob(area, api, text, long = false) {
   return () => clearTimeout(timer);
 }
 
+/** A shiny party balloon; its colour comes from the button's --c. */
+const BALLOON = `<svg class="air" viewBox="0 0 64 110" aria-hidden="true">
+  <path d="M32 74c2 8-5 12-1 19s-4 10 0 16" fill="none" stroke="#2a1840" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M27 77h10l-2-6h-6z" fill="var(--c)" stroke="#2a1840" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M32 72C14 70 4 52 4 34 4 16 16 4 32 4s28 12 28 30c0 18-10 36-28 38z" fill="var(--c)" stroke="#2a1840" stroke-width="4"/>
+  <path d="M48 20c6 8 7 22 1 34-4 7-10 11-16 12 9-6 15-15 16-26 1-8 0-14-1-20z" fill="#2a1840" opacity=".16"/>
+  <ellipse cx="20" cy="22" rx="6" ry="10" transform="rotate(28 20 22)" fill="#fff" opacity=".7"/>
+  <circle cx="16" cy="37" r="2.6" fill="#fff" opacity=".7"/></svg>
+  <svg class="bang" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0-46 9-18 36-30 20-6 46 6 17 13 26 40 0 22-26 40-17 13-46 6-20-6-36-30-9-18z" fill="var(--c)" stroke="#2a1840" stroke-width="4" stroke-linejoin="round"/></svg>`;
+
 const BALLOONS = ['#ff3f5f', '#3fc1f7', '#ffd21f', '#7fd65a', '#b58cff', '#ff8fc0', '#ffb52e'];
 
 const WIRE_COLORS = ['#ff3f5f', '#2d8cff', '#ffd21f', '#3fb950']; // same order as t.wires
@@ -259,9 +269,9 @@ export const TASKS = [
       const total = 7;
       let left = total;
       for (let i = 0; i < total; i++) {
-        const b = button('balloon', '');
+        const b = button('balloon', BALLOON);
         b.ariaLabel = String(i + 1);
-        b.style.cssText = `--x:${4 + ((i * 3) % total) * 11.5}%;--c:${BALLOONS[i]};--t:${2.6 + (i % 3) * 0.7}s;--d:${-i * 0.9}s`;
+        b.style.cssText = `--x:${4 + ((i * 3) % total) * 11.5}%;--c:${BALLOONS[i]};--t:${2.6 + (i % 3) * 0.7}s;--d:${-i * 0.9}s;--w:${1.4 + (i % 4) * 0.25}s`;
         onTap(b, () => {
           if (b.classList.contains('popped')) return;
           play.tap();

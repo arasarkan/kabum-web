@@ -2,14 +2,13 @@
 export const LIVES = 3;
 
 export class Match {
-  constructor(ids, rng = Math.random) {
+  constructor(ids, rng = Math.random, history = { played: {}, last: null }) {
     this.rng = rng;
+    this.history = history;
     this.players = ids.map((id) => ({ id, lives: LIVES }));
     this.turn = Math.floor(rng() * ids.length);
     this.direction = 1;
     this.round = 1;
-    this.lastTask = null;
-    this.deck = [];
   }
 
   get current() { return this.players[this.turn]; }
@@ -40,24 +39,21 @@ export class Match {
     return p;
   }
 
-  /** Deals jobs like a shuffled deck: each one once before any comes back, never the same twice in a row. */
+  /**
+   * Deals the job played least so far, at random among equals, never the same twice in a row.
+   * `this.history` can outlive the match (it is saved), so the spread stays even across games too.
+   */
   pickTask(tasks) {
-    let task;
-    while (!task) {
-      if (!this.deck.length) this.deck = this.shuffle(tasks.map((t) => t.id));
-      const id = this.deck.pop();
-      if (id !== this.lastTask || tasks.length === 1) task = tasks.find((t) => t.id === id);
-      else this.deck.unshift(id); // goes to the bottom of the deck instead
-    }
-    this.lastTask = task.id;
+    const played = this.history.played;
+    // A job that was switched off for a while catches up by at most one turn, not in a long streak.
+    const top = Math.max(...tasks.map((t) => played[t.id] ?? 0));
+    for (const t of tasks) played[t.id] = Math.max(played[t.id] ?? 0, top - 1);
+    const fresh = tasks.length > 1 ? tasks.filter((t) => t.id !== this.history.last) : tasks;
+    const least = Math.min(...fresh.map((t) => played[t.id]));
+    const pool = fresh.filter((t) => played[t.id] === least);
+    const task = pool[Math.floor(this.rng() * pool.length)];
+    played[task.id]++;
+    this.history.last = task.id;
     return task;
-  }
-
-  shuffle(list) {
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rng() * (i + 1));
-      [list[i], list[j]] = [list[j], list[i]];
-    }
-    return list;
   }
 }
