@@ -23,19 +23,30 @@ export class Match {
   get nextPlayer() { return this.players[this.indexAfter(this.turn)]; }
   pass() { this.turn = this.indexAfter(this.turn); }
 
-  /** Seconds until this round's explosion: long enough for everyone, never predictable. */
+  /**
+   * Seconds until this round's explosion: long enough for everyone, never predictable.
+   * The spread is wide (more than a lap of the table) so no seat is likelier to be caught than another.
+   */
   fuse() {
     const n = this.alive.length;
-    return 16 + n * 3 + this.rng() * (12 + n * 2);
+    return 14 + n * 2 + this.rng() * (10 + n * 6);
   }
 
-  /** The holder was caught. Returns them; the same seat starts the next round if still in. */
+  /**
+   * The holder was caught. Returns them.
+   * The next round starts with someone else, picked at random: a fuse lasts about one lap of the table,
+   * so whoever starts tends to be holding it again when it goes off, and one unlucky player would keep losing.
+   */
   explode() {
     const p = this.current;
     p.lives--;
     this.round++;
     if (this.round % 2 === 1) this.direction *= -1; // seating order alone would favour one seat
-    if (p.lives <= 0 && !this.winner) this.turn = this.indexAfter(this.turn);
+    if (!this.winner) {
+      const others = this.alive.filter((q) => q !== p);
+      const q = others[Math.floor(this.rng() * others.length)];
+      this.turn = this.players.indexOf(q);
+    }
     return p;
   }
 

@@ -66,14 +66,15 @@ export function character(id, mood = 'happy') {
   return `<svg class="char" viewBox="-4 -6 108 108" aria-hidden="true"><g stroke="${INK}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">${c.body}${soot}${cheeks(x, y, '#ff9fb0')}${FACES[mood](x, y, s)}</g></svg>`;
 }
 
-/** mood: calm, nervous, panic */
+/** mood: calm, nervous, panic, sleep */
 export function bomb(mood = 'calm') {
   const face = {
     calm: `${eyes(70, 100, 1.5)}<path d="M58 113q12 12 24 0" fill="#e8365d"/>`,
     nervous: `${eyes(70, 98, 1.5, 1.2)}<path d="M55 117q5-6 10 0t10 0 10 0" fill="none" stroke="#fff8ea"/>`,
+    sleep: `<path d="M43 99q12 10 24 0M73 99q12 10 24 0" fill="none" stroke="#fff8ea"/><ellipse cx="70" cy="121" rx="6" ry="5" fill="#e8365d"/>`,
     panic: `<g fill="#fff8ea"><circle cx="53" cy="96" r="13"/><circle cx="87" cy="96" r="13"/></g><g fill="${INK}" stroke="none"><circle cx="53" cy="98" r="4"/><circle cx="87" cy="98" r="4"/></g><ellipse cx="70" cy="123" rx="13" ry="9" fill="#e8365d"/>`,
   }[mood];
-  const whiteEyes = mood === 'panic' ? '' : `<g fill="#fff8ea" stroke="none"><circle cx="55" cy="97" r="12"/><circle cx="85" cy="97" r="12"/></g>`;
+  const whiteEyes = mood === 'panic' || mood === 'sleep' ? '' : `<g fill="#fff8ea" stroke="none"><circle cx="55" cy="97" r="12"/><circle cx="85" cy="97" r="12"/></g>`;
   return `<svg class="bomb ${mood}" viewBox="0 -14 140 170" aria-hidden="true"><g stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M78 42c2-18 12-26 24-22 9 3 11-5 13-9" fill="none" stroke="#fff8ea" stroke-width="13"/><path d="M78 42c2-18 12-26 24-22 9 3 11-5 13-9" fill="none" stroke="#b9783f" stroke-width="7"/>
     <g class="spark"><path d="M116-8l4 11 11-3-6 10 9 7-12 2 1 12-9-8-9 7 2-12-11-3 10-6-4-10 10 4z" fill="#ffd21f" stroke-width="3.5"/></g>

@@ -8,39 +8,87 @@ import { isRound } from './shapes.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-/** A cheerful teapot over a tulip glass on its saucer. The pot turns around its middle (95, 70). */
-const TEA_SCENE = `<svg class="tea" viewBox="0 0 260 320" aria-hidden="true">
-  <defs><clipPath id="tulip"><path d="M126 140C126 175 140 185 140 205C140 228 130 245 132 275L188 275C190 245 180 228 180 205C180 185 194 175 194 140Z"/></clipPath></defs>
+/**
+ * An enamel teapot with a painted flower over an ince belli glass on its saucer.
+ * The pot turns around (80, 85); the spout's tip is at (152, 62) before it turns.
+ */
+const TEA_GLASS = 'M120 150C122 175 133 185 133 200C133 215 125 228 125 248C125 265 129 274 132 276L168 276C171 274 175 265 175 248C175 228 167 215 167 200C167 185 178 175 180 150Z';
+const TEA_SCENE = `<svg class="tea" viewBox="0 0 240 304" aria-hidden="true">
+  <defs><clipPath id="tulip"><path d="${TEA_GLASS}"/></clipPath></defs>
   <g stroke="#2a1840" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-    <ellipse cx="160" cy="292" rx="70" ry="13" fill="#2a1840"/>
-    <ellipse cx="160" cy="284" rx="70" ry="14" fill="#fff8ea"/>
-    <ellipse cx="160" cy="284" rx="44" ry="7" fill="none" stroke="#ff3f5f" stroke-width="4"/>
-    <g class="stream" style="opacity:0">
-      <line x1="159" y1="96" x2="159" y2="275" stroke-width="12"/>
-      <line x1="159" y1="96" x2="159" y2="275" stroke="#b8380f" stroke-width="5"/>
+    <ellipse cx="150" cy="290" rx="66" ry="12" fill="#2a1840"/>
+    <ellipse cx="150" cy="283" rx="66" ry="12" fill="#fff8ea"/>
+    <ellipse cx="150" cy="283" rx="46" ry="6.5" fill="none" stroke="#ff3f5f" stroke-width="3.5"/>
+    <path d="${TEA_GLASS}" fill="#e6f6ff" stroke="none"/>
+    <g clip-path="url(#tulip)" stroke="none">
+      <rect class="tea-fill" x="110" y="276" width="80" height="10" fill="#c1361a"/>
+      <rect class="tea-top" x="110" y="276" width="80" height="5" fill="#e8642c"/>
     </g>
-    <path d="M126 140C126 175 140 185 140 205C140 228 130 245 132 275L188 275C190 245 180 228 180 205C180 185 194 175 194 140Z" fill="#e6f6ff" stroke="none"/>
-    <rect class="tea-fill" x="118" y="275" width="84" height="10" fill="#b8380f" stroke="none" clip-path="url(#tulip)"/>
-    <path d="M126 140C126 175 140 185 140 205C140 228 130 245 132 275L188 275C190 245 180 228 180 205C180 185 194 175 194 140Z" fill="none"/>
-    <path d="M137 152c0 14 6 22 9 30" fill="none" stroke="#fff" stroke-width="5" opacity=".9"/>
-    <g class="steam" style="opacity:0" fill="none" stroke="#fff8ea" stroke-width="5">
-      <path d="M150 128c-8-8 8-14 0-24"/><path d="M170 124c-8-8 8-14 0-24"/>
+    <g class="stream" fill="none" style="opacity:0"><path stroke-width="13"/><path stroke="#c1361a" stroke-width="5.5"/></g>
+    <path d="${TEA_GLASS}" fill="none"/>
+    <path d="M128 160c1 12 7 20 10 30M131 230c-1 10 0 22 3 34" fill="none" stroke="#fff" stroke-width="4.5" opacity=".9"/>
+    <g class="steam" fill="none" stroke="#fff8ea" stroke-width="5">
+      <path d="M138 138c-7-7 7-13 0-22"/><path d="M152 134c-7-7 7-13 0-22"/><path d="M166 138c-7-7 7-13 0-22"/>
     </g>
     <g class="pot">
-      <path d="M126 76c14-2 24-12 34-28" fill="none" stroke-width="15"/>
-      <path d="M126 76c14-2 24-12 34-28" fill="none" stroke="#ff3f5f" stroke-width="6"/>
-      <path d="M58 56c-24 0-26 34-2 34" fill="none" stroke-width="13"/>
-      <path d="M58 56c-24 0-26 34-2 34" fill="none" stroke="#ffd21f" stroke-width="5"/>
-      <path d="M95 36c26 0 40 18 40 42s-16 34-40 34-40-10-40-34 14-42 40-42z" fill="#ff3f5f"/>
-      <path d="M70 40q25-14 50 0" fill="#ffd21f"/>
-      <circle cx="95" cy="28" r="7" fill="#ffd21f"/>
-      <circle cx="74" cy="62" r="5" fill="#fff8ea" stroke="none"/><circle cx="116" cy="92" r="4" fill="#fff8ea" stroke="none"/><circle cx="72" cy="94" r="3.5" fill="#fff8ea" stroke="none"/>
-      <circle cx="86" cy="76" r="4" fill="#2a1840" stroke="none"/><circle cx="104" cy="76" r="4" fill="#2a1840" stroke="none"/>
-      <path d="M88 86q7 7 14 0" fill="none" stroke-width="4"/>
-      <circle cx="80" cy="84" r="4" fill="#ff9fb0" stroke="none"/><circle cx="110" cy="84" r="4" fill="#ff9fb0" stroke="none"/>
+      <path d="M110 104C130 104 136 78 152 62" fill="none" stroke-width="15"/>
+      <path d="M110 104C130 104 136 78 152 62" fill="none" stroke="#ff3f5f" stroke-width="6"/>
+      <path d="M46 70C20 70 18 108 46 108" fill="none" stroke-width="14"/>
+      <path d="M46 70C20 70 18 108 46 108" fill="none" stroke="#ffd21f" stroke-width="5"/>
+      <path d="M44 66C38 94 42 122 80 122S122 94 116 66Z" fill="#ff3f5f"/>
+      <path d="M50 70Q80 54 110 70" fill="none" stroke="#c42848" stroke-width="4"/>
+      <rect x="40" y="58" width="80" height="11" rx="5.5" fill="#ffd21f"/>
+      <path d="M56 58Q80 30 104 58Z" fill="#ff3f5f"/>
+      <circle cx="80" cy="37" r="7" fill="#ffd21f"/>
+      <g fill="#fff8ea" stroke="none"><circle cx="80" cy="82" r="5"/><circle cx="80" cy="102" r="5"/><circle cx="70" cy="92" r="5"/><circle cx="90" cy="92" r="5"/></g>
+      <circle cx="80" cy="92" r="4.5" fill="#ffd21f" stroke-width="3"/>
+      <path d="M52 78c-2 10-1 20 4 28" fill="none" stroke="#fff8ea" stroke-width="4.5" opacity=".75"/>
     </g>
   </g>
 </svg>`;
+
+/** A drippy chocolate cake on a plate; three striped candles. */
+const CANDLE_X = [70, 120, 170];
+const CAKE_SCENE = `<svg class="cake" viewBox="0 0 240 230" aria-hidden="true">
+  <g stroke="#2a1840" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="120" cy="212" rx="106" ry="14" fill="#2a1840"/>
+    <ellipse cx="120" cy="206" rx="106" ry="14" fill="#fff8ea"/>
+    <path d="M30 108V194Q30 204 46 204H194Q210 204 210 194V108Z" fill="#8a4b2a"/>
+    <path d="M32 164Q46 156 60 164T90 164T120 164T150 164T180 164T208 164" fill="none" stroke-width="13"/>
+    <path d="M32 164Q46 156 60 164T90 164T120 164T150 164T180 164T208 164" fill="none" stroke="#ff8fc0" stroke-width="6"/>
+    <path d="M26 108Q26 96 42 96H198Q214 96 214 108V120Q214 128 207 128Q200 128 200 122Q196 140 187 140Q178 140 177 124Q170 126 160 124Q156 150 145 150Q134 150 133 126Q120 128 108 124Q104 138 95 138Q86 138 85 124Q72 126 64 122Q60 144 50 144Q40 144 39 124Q30 124 26 118Z" fill="#fff8ea"/>
+    <g stroke="none">${[[48, 108, 30, '#ff3f5f'], [92, 112, -40, '#3fc1f7'], [140, 106, 20, '#7fd65a'], [186, 110, -20, '#b58cff'], [112, 116, 60, '#ffd21f'], [160, 117, -60, '#ff3f5f'], [70, 116, 70, '#ffd21f']]
+      .map(([x, y, r, c]) => `<rect x="${x - 5}" y="${y - 2}" width="10" height="4" rx="2" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`).join('')}</g>
+    ${CANDLE_X.map((x, i) => `<g class="candle">
+      <rect x="${x - 8}" y="42" width="16" height="56" rx="4" fill="${['#3fc1f7', '#7fd65a', '#b58cff'][i]}" stroke="none"/>
+      <path d="M${x - 8} 58l16-8M${x - 8} 74l16-8M${x - 8} 90l16-8" fill="none" stroke="#fff8ea" stroke-width="4" stroke-linecap="butt"/>
+      <rect x="${x - 8}" y="42" width="16" height="56" rx="4" fill="none"/>
+      <path d="M${x} 42v-7" fill="none" stroke-width="3.5"/>
+      <g transform="translate(${x} 30)">
+        <circle class="halo" r="24" fill="#fff3b0" stroke="none" opacity=".5"/>
+        <g class="flame"><path d="M0-26C10-12 12-4 12 2 12 10 6 14 0 14S-12 10-12 2C-12-4-10-12 0-26Z" fill="#ffd21f" stroke-width="3.5"/>
+        <path d="M0-8C5-2 6 2 6 5 6 8 3 10 0 10S-6 8-6 5C-6 2-5-2 0-8Z" fill="#ff8a1f" stroke="none"/></g>
+        <path class="smoke" d="M0 4c-6-7 6-12 0-19s6-12 0-19" fill="none" stroke="#8d7aa3" stroke-width="4"/>
+      </g>
+    </g>`).join('')}
+  </g>
+</svg>`;
+/** Pictures for the jobs that have nothing to tap: what to do with the phone, or with your voice. */
+const PHONE = `<g class="phone">
+    <rect x="52" y="34" width="56" height="112" rx="14" fill="#2a1840"/>
+    <rect x="58" y="44" width="44" height="92" rx="8" fill="#fff8ea" stroke="none"/>
+    <path d="M74 39h12" stroke="#5b4a7d" stroke-width="3"/>
+    <g fill="#2a1840" stroke="none"><circle cx="71" cy="82" r="4.5"/><circle cx="89" cy="82" r="4.5"/></g>
+    <circle cx="72.5" cy="80.5" r="1.6" fill="#fff" stroke="none"/><circle cx="90.5" cy="80.5" r="1.6" fill="#fff" stroke="none"/>
+    <path class="mouth" d="M73 95q7 7 14 0" fill="none" stroke-width="3.5"/>
+  </g>`;
+const ILLOS = {
+  shake: `${PHONE}<g class="lines" fill="none" stroke-width="5"><path d="M34 64q-8 16 0 32M22 56q-12 24 0 48M126 64q8 16 0 32M138 56q12 24 0 48"/></g>`,
+  still: `${PHONE}<g class="zz" fill="#2a1840" stroke="none" font-family="Titan One, sans-serif"><text x="114" y="44" font-size="22">z</text><text x="128" y="26" font-size="16">z</text><text x="138" y="12" font-size="12">z</text></g>`,
+  flip: `${PHONE}<g fill="none" stroke-width="5"><path d="M128 60c18 24 14 56-8 76"/><path d="M110 132l10 6 2-12" stroke-linejoin="round"/></g>`,
+  spin: `<g fill="none" stroke-width="5"><path d="M30 104a52 52 0 1 0 22-62"/><path d="M42 36l11 6-7 11" stroke-linejoin="round"/></g>${PHONE}`,
+};
+const illo = (id) => `<svg class="illo ${id}" viewBox="0 0 160 180" aria-hidden="true"><g stroke="#2a1840" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${ILLOS[id]}</g></svg>`;
 const shuffle = (list) => {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
@@ -125,7 +173,7 @@ export const TASKS = [
       const row = document.createElement('div');
       row.className = 'wires';
       for (const w of shuffle(wires)) {
-        const b = button('wire', '');
+        const b = button('wire', '<i></i><i></i>');
         b.style.setProperty('--wire', w.color);
         b.ariaLabel = w.name;
         onTap(b, () => {
@@ -238,6 +286,7 @@ export const TASKS = [
     start(area, api) {
       const box = document.createElement('div');
       box.className = 'soot';
+      box.innerHTML = bomb('calm');
       for (let i = 0; i < 35; i++) box.append(document.createElement('i'));
       let left = 35;
       const rub = (e) => {
@@ -460,6 +509,7 @@ export const TASKS = [
   {
     id: 'shake', kind: 'motion', needs: motion,
     start(area, api) {
+      area.innerHTML = illo('shake');
       let sum = 0;
       api.every((dt) => {
         if (sensors.shake > 5) sum += dt;
@@ -470,11 +520,15 @@ export const TASKS = [
   },
   {
     id: 'still', kind: 'motion', needs: motion,
-    start(area, api) { keep(api, 3, () => sensors.shake < 0.6 && sensors.turn < 14, 2); },
+    start(area, api) {
+      area.innerHTML = illo('still');
+      keep(api, 3, () => sensors.shake < 0.6 && sensors.turn < 14, 2);
+    },
   },
   {
     id: 'flip', kind: 'motion', needs: tilt,
     start(area, api) {
+      area.innerHTML = illo('flip');
       keep(api, 1.2, () => {
         const { beta, gamma } = sensors.tilt, r = Math.PI / 180;
         return Math.cos(beta * r) * Math.cos(gamma * r) < -0.7;
@@ -503,6 +557,7 @@ export const TASKS = [
   {
     id: 'spin', kind: 'motion', needs: tilt,
     start(area, api) {
+      area.innerHTML = illo('spin');
       let last = sensors.tilt.alpha, total = 0;
       api.every(() => {
         const a = sensors.tilt.alpha;
@@ -518,21 +573,29 @@ export const TASKS = [
     start(area, api) {
       area.insertAdjacentHTML('beforeend', TEA_SCENE);
       const $ = (s) => area.querySelector(s);
-      const [pot, tea, stream, steam] = ['.pot', '.tea-fill', '.stream', '.steam'].map($);
-      let full = 0;
+      const [scene, pot, tea, surface, stream] = ['.tea', '.pot', '.tea-fill', '.tea-top', '.stream'].map($);
+      let full = 0, finished = false;
       api.every((dt) => {
+        if (finished) return;
         const lean = Math.min(1, Math.abs(sensors.tilt.gamma) / 50); // the pot leans as far as the phone does
-        pot.setAttribute('transform', `rotate(${lean * 40} 95 70)`);
-        const pouring = lean >= 1;
+        const angle = lean * 45, r = (angle * Math.PI) / 180;
+        pot.setAttribute('transform', `rotate(${angle} 80 85)`);
+        const pouring = lean >= 0.9;
         if (pouring) full = Math.min(1, full + dt / 1.5);
-        const top = 275 - full * 125;
+        const top = 276 - full * 112;
         tea.setAttribute('y', top);
-        tea.setAttribute('height', 285 - top);
+        tea.setAttribute('height', 286 - top);
+        surface.setAttribute('y', top);
+        // the stream leaves the spout's tip wherever the pot has turned it, and falls into the glass
+        const tx = 80 + 72 * Math.cos(r) + 23 * Math.sin(r), ty = 85 + 72 * Math.sin(r) - 23 * Math.cos(r);
+        const d = `M${tx.toFixed(1)} ${ty.toFixed(1)}Q${(tx + 6).toFixed(1)} ${((ty + top) / 2).toFixed(1)} 150 ${top}`;
+        for (const line of stream.children) line.setAttribute('d', d);
         stream.style.opacity = pouring ? 1 : 0;
-        for (const line of stream.children) line.setAttribute('y2', top);
         api.meter(full);
         if (full >= 1) {
-          steam.style.opacity = 1;
+          finished = true;
+          stream.style.opacity = 0;
+          scene.classList.add('full');
           api.done();
         }
       });
@@ -592,27 +655,39 @@ export const TASKS = [
   {
     id: 'candles', kind: 'sound', needs: mic,
     start(area, api) {
-      const cake = document.createElement('div');
-      cake.className = 'cake';
-      cake.innerHTML = '<b></b><b></b><b></b>';
-      area.append(cake);
-      const flames = [...cake.children];
-      let blown = 0;
+      area.insertAdjacentHTML('beforeend', CAKE_SCENE);
+      const cake = area.querySelector('.cake');
+      const candles = shuffle([...cake.querySelectorAll('.candle')]); // they go out in a different order each time
+      const STEP = 0.4;
+      let blown = 0, out = 0;
       api.every((dt) => {
-        blown = Math.max(0, blown + (loudness() > 0.06 ? dt : -dt * 0.3));
-        flames.forEach((f, i) => f.classList.toggle('out', blown > (i + 1) * 0.4));
-        api.meter(blown / 1.2);
-        if (blown >= 1.2) api.done();
+        const blowing = loudness() > 0.06;
+        cake.classList.toggle('blowing', blowing);
+        // a candle that went out stays out; only the one being blown now can flare up again
+        blown = Math.max(out * STEP, blown + (blowing ? dt : -dt * 0.3));
+        candles.forEach((c, i) => {
+          const part = Math.max(0, Math.min(1, (blown - i * STEP) / STEP));
+          if (part >= 1 && !c.classList.contains('out')) { c.classList.add('out'); out++; play.tap(); }
+          c.style.setProperty('--size', (1 - part * 0.55).toFixed(2));
+        });
+        api.meter(blown / (STEP * candles.length));
+        if (out === candles.length) api.done();
       });
     },
   },
   {
     id: 'shout', kind: 'sound', needs: mic,
-    start(area, api) { keep(api, 1.1, () => loudness() > 0.12, 0.4); },
+    start(area, api) {
+      area.innerHTML = `<div class="hushed loud">${bomb('panic')}<b>!!!</b></div>`;
+      keep(api, 1.1, () => loudness() > 0.12, 0.4);
+    },
   },
   {
     id: 'hush', kind: 'sound', needs: mic,
-    start(area, api) { keep(api, 3, () => loudness() < 0.035, 2); },
+    start(area, api) {
+      area.innerHTML = `<div class="hushed">${bomb('sleep')}<b>shh…</b></div>`;
+      keep(api, 3, () => loudness() < 0.035, 2);
+    },
   },
 ];
 

@@ -65,7 +65,7 @@ test('tasks do not repeat back to back and fuses stay in range', () => {
     assert.notEqual(t.id, last);
     last = t.id;
     const f = m.fuse();
-    assert.ok(f >= 25 && f <= 43);
+    assert.ok(f >= 20 && f <= 48);
   }
 });
 
@@ -88,4 +88,35 @@ test('a task switched back on catches up without a streak', () => {
   for (let i = 0; i < 60; i++) m.pickTask(all.slice(1));
   const run = Array.from({ length: 12 }, () => m.pickTask(all).id);
   assert.ok(run.filter((id) => id === 'a').length <= 3);
+});
+
+test('the next round starts with someone other than the one just caught', () => {
+  for (let seed = 1; seed < 30; seed++) {
+    const m = new Match(['a', 'b', 'c', 'd'], seeded(seed));
+    while (!m.winner) {
+      const caught = m.explode();
+      if (!m.winner) {
+        assert.notEqual(m.current, caught);
+        assert.ok(m.current.lives > 0);
+      }
+    }
+  }
+});
+
+test('wherever the round starts, every seat from there is caught about equally often', () => {
+  const r = seeded(21), hits = [0, 0, 0, 0];
+  for (let round = 0; round < 20000; round++) {
+    const m = new Match(['a', 'b', 'c', 'd'], r);
+    const start = m.turn;
+    let left = m.fuse();
+    for (;;) {
+      left -= 3 + r() * 8;
+      if (left <= 0) break;
+      m.pass();
+      left -= 1.5;
+      if (left <= 0) break;
+    }
+    hits[(m.turn - start + 4) % 4]++;
+  }
+  for (const h of hits) assert.ok(Math.abs(h / 20000 - 0.25) < 0.04, String(hits));
 });
