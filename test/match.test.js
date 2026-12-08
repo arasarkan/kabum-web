@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match } from '../src/match.js';
+import { Match, livesFor } from '../src/match.js';
 
 function seeded(seed) {
   return () => {
@@ -24,7 +24,7 @@ test('the bomb skips players who are out and the last one standing wins', () => 
       rounds++;
       if (!m.winner) assert.ok(m.current.lives > 0);
     }
-    assert.ok(rounds >= 9 && rounds <= 11);
+    assert.ok(rounds >= 3 * m.startLives && rounds <= 4 * m.startLives - 1); // the winner may have lost some too
     assert.ok(m.winner.lives > 0);
   }
 });
@@ -119,4 +119,15 @@ test('wherever the round starts, every seat from there is caught about equally o
     hits[(m.turn - start + 4) % 4]++;
   }
   for (const h of hits) assert.ok(Math.abs(h / 20000 - 0.25) < 0.04, String(hits));
+});
+
+test('bigger groups get fewer lives, so a match never drags on', () => {
+  for (let n = 2; n <= 8; n++) {
+    const m = new Match(Array.from({ length: n }, (_, i) => `p${i}`), seeded(n));
+    assert.equal(m.startLives, livesFor(n));
+    assert.ok(m.players.every((p) => p.lives === livesFor(n)));
+    // every explosion costs one life; the winner keeps at least one
+    const fewest = (n - 1) * livesFor(n), most = n * livesFor(n) - 1;
+    assert.ok(fewest >= 3 && most <= 9, `${n} players: ${fewest}–${most} rounds`);
+  }
 });

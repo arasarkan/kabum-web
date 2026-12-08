@@ -1,11 +1,16 @@
 // Rules of a match: who holds the bomb, how long the fuse is, who is out.
-export const LIVES = 3;
+/**
+ * Lives per player: a full table would play for far too long with three each,
+ * so bigger groups get fewer. A match then never takes more than 9 rounds.
+ */
+export const livesFor = (players) => (players <= 3 ? 3 : players <= 5 ? 2 : 1);
 
 export class Match {
   constructor(ids, rng = Math.random, history = { played: {}, last: null }) {
     this.rng = rng;
     this.history = history;
-    this.players = ids.map((id) => ({ id, lives: LIVES }));
+    this.startLives = livesFor(ids.length);
+    this.players = ids.map((id) => ({ id, lives: this.startLives }));
     this.turn = Math.floor(rng() * ids.length);
     this.direction = 1;
     this.round = 1;

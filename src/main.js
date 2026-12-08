@@ -4,7 +4,7 @@ import '@fontsource/baloo-2/latin-600.css';
 import '@fontsource/baloo-2/latin-ext-600.css';
 import './style.css';
 import { COLORS, bomb, burst, character, heart } from './art.js';
-import { LIVES, Match } from './match.js';
+import { Match, livesFor } from './match.js';
 import { confetti } from './confetti.js';
 import { TASKS } from './tasks.js';
 import { askMic, askMotion, stopMic } from './sensors.js';
@@ -63,9 +63,9 @@ function save() {
 const name = (p) => t.characters[p.id][0];
 
 /** Wobbly lettering: every letter sits a little differently. */
-const letters = (text) => `<span aria-hidden="true">${[...text].map((c, i) => `<i style="--n:${i};--r:${[-5, 4, -2, 6, -4, 3][i % 6]}deg;--y:${[0, 4, -3, 2, -2, 5][i % 6]}px">${c === ' ' ? '&nbsp;' : c}</i>`).join('')}</span>`;
+const letters = (text) => `<span aria-hidden="true">${[...text].map((c, i) => `<i style="--n:${i};--r:${[-5, 4, -2, 6, -4, 3][i % 6]}deg;--y:calc(${[0, 4, -3, 2, -2, 5][i % 6]} * var(--u))">${c === ' ' ? '&nbsp;' : c}</i>`).join('')}</span>`;
 
-const lives = (p) => `<span class="lives" role="img" aria-label="${t.livesLeft(p.lives)}">${Array.from({ length: LIVES }, (_, i) => heart(i < p.lives)).join('')}</span>`;
+const lives = (p) => `<span class="lives" role="img" aria-label="${t.livesLeft(p.lives)}">${Array.from({ length: match.startLives }, (_, i) => heart(i < p.lives)).join('')}</span>`;
 
 /** Replaces the whole screen and returns a selector for its parts. */
 function show(kind, color, html) {
@@ -157,6 +157,7 @@ function lobby() {
       <button data-key="mic">${t.mic}</button>
     </div>
     <p class="note">${t.micNote}</p>
+    <p class="each"></p>
     <button class="big"></button>`);
   const draw = () => {
     $('.cast').innerHTML = Object.entries(COLORS).map(([id, color]) => {
@@ -167,6 +168,7 @@ function lobby() {
     $('.note').hidden = !settings.mic;
     $('.big').disabled = seats.length < 2;
     $('.big').textContent = seats.length < 2 ? t.needTwo : t.start(seats.length);
+    $('.each').textContent = seats.length < 2 ? '' : t.livesEach(livesFor(seats.length));
   };
   $('.cast').addEventListener('click', (e) => {
     const id = e.target.closest('button')?.dataset.id;

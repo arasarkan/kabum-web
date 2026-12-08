@@ -8,44 +8,9 @@ import { isRound } from './shapes.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-/**
- * An enamel teapot with a painted flower over an ince belli glass on its saucer.
- * The pot turns around (80, 85); the spout's tip is at (152, 62) before it turns.
- */
-const TEA_GLASS = 'M120 150C122 175 133 185 133 200C133 215 125 228 125 248C125 265 129 274 132 276L168 276C171 274 175 265 175 248C175 228 167 215 167 200C167 185 178 175 180 150Z';
-const TEA_SCENE = `<svg class="tea" viewBox="0 0 240 304" aria-hidden="true">
-  <defs><clipPath id="tulip"><path d="${TEA_GLASS}"/></clipPath></defs>
-  <g stroke="#2a1840" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-    <ellipse cx="150" cy="290" rx="66" ry="12" fill="#2a1840"/>
-    <ellipse cx="150" cy="283" rx="66" ry="12" fill="#fff8ea"/>
-    <ellipse cx="150" cy="283" rx="46" ry="6.5" fill="none" stroke="#ff3f5f" stroke-width="3.5"/>
-    <path d="${TEA_GLASS}" fill="#e6f6ff" stroke="none"/>
-    <g clip-path="url(#tulip)" stroke="none">
-      <rect class="tea-fill" x="110" y="276" width="80" height="10" fill="#c1361a"/>
-      <rect class="tea-top" x="110" y="276" width="80" height="5" fill="#e8642c"/>
-    </g>
-    <g class="stream" fill="none" style="opacity:0"><path stroke-width="13"/><path stroke="#c1361a" stroke-width="5.5"/></g>
-    <path d="${TEA_GLASS}" fill="none"/>
-    <path d="M128 160c1 12 7 20 10 30M131 230c-1 10 0 22 3 34" fill="none" stroke="#fff" stroke-width="4.5" opacity=".9"/>
-    <g class="steam" fill="none" stroke="#fff8ea" stroke-width="5">
-      <path d="M138 138c-7-7 7-13 0-22"/><path d="M152 134c-7-7 7-13 0-22"/><path d="M166 138c-7-7 7-13 0-22"/>
-    </g>
-    <g class="pot">
-      <path d="M110 104C130 104 136 78 152 62" fill="none" stroke-width="15"/>
-      <path d="M110 104C130 104 136 78 152 62" fill="none" stroke="#ff3f5f" stroke-width="6"/>
-      <path d="M46 70C20 70 18 108 46 108" fill="none" stroke-width="14"/>
-      <path d="M46 70C20 70 18 108 46 108" fill="none" stroke="#ffd21f" stroke-width="5"/>
-      <path d="M44 66C38 94 42 122 80 122S122 94 116 66Z" fill="#ff3f5f"/>
-      <path d="M50 70Q80 54 110 70" fill="none" stroke="#c42848" stroke-width="4"/>
-      <rect x="40" y="58" width="80" height="11" rx="5.5" fill="#ffd21f"/>
-      <path d="M56 58Q80 30 104 58Z" fill="#ff3f5f"/>
-      <circle cx="80" cy="37" r="7" fill="#ffd21f"/>
-      <g fill="#fff8ea" stroke="none"><circle cx="80" cy="82" r="5"/><circle cx="80" cy="102" r="5"/><circle cx="70" cy="92" r="5"/><circle cx="90" cy="92" r="5"/></g>
-      <circle cx="80" cy="92" r="4.5" fill="#ffd21f" stroke-width="3"/>
-      <path d="M52 78c-2 10-1 20 4 28" fill="none" stroke="#fff8ea" stroke-width="4.5" opacity=".75"/>
-    </g>
-  </g>
-</svg>`;
+/** A chunky arrow pointing right; the task turns it. */
+const ARROW = `<svg class="arrow" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-34-13H4V-32L36 0 4 32V13H-34Z" fill="var(--c)" stroke="#2a1840" stroke-width="6" stroke-linejoin="round"/><path d="M-26-5H8" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>`;
+const SWIPES = [[1, 0, 0], [0, 1, 90], [-1, 0, 180], [0, -1, -90]]; // dx, dy, arrow angle
 
 /** A drippy chocolate cake on a plate; three striped candles. */
 const CANDLE_X = [70, 120, 170];
@@ -549,7 +514,7 @@ export const TASKS = [
       keep(api, 2, () => {
         x += (Math.max(-1, Math.min(1, (sensors.tilt.gamma - start.gamma + offX) / 25)) - x) * 0.2;
         y += (Math.max(-1, Math.min(1, (sensors.tilt.beta - start.beta + offY) / 25)) - y) * 0.2;
-        olive.style.transform = `translate(${x * 85}px, ${y * 85}px)`;
+        olive.style.transform = `translate(calc(${x * 85} * var(--u)), calc(${y * 85} * var(--u)))`;
         return Math.hypot(x, y) < 0.28;
       });
     },
@@ -569,36 +534,56 @@ export const TASKS = [
     },
   },
   {
-    id: 'pour', kind: 'motion', needs: tilt,
+    id: 'swipe', kind: 'touch',
     start(area, api) {
-      area.insertAdjacentHTML('beforeend', TEA_SCENE);
-      const $ = (s) => area.querySelector(s);
-      const [scene, pot, tea, surface, stream] = ['.tea', '.pot', '.tea-fill', '.tea-top', '.stream'].map($);
-      let full = 0, finished = false;
-      api.every((dt) => {
-        if (finished) return;
-        const lean = Math.min(1, Math.abs(sensors.tilt.gamma) / 50); // the pot leans as far as the phone does
-        const angle = lean * 45, r = (angle * Math.PI) / 180;
-        pot.setAttribute('transform', `rotate(${angle} 80 85)`);
-        const pouring = lean >= 0.9;
-        if (pouring) full = Math.min(1, full + dt / 1.5);
-        const top = 276 - full * 112;
-        tea.setAttribute('y', top);
-        tea.setAttribute('height', 286 - top);
-        surface.setAttribute('y', top);
-        // the stream leaves the spout's tip wherever the pot has turned it, and falls into the glass
-        const tx = 80 + 72 * Math.cos(r) + 23 * Math.sin(r), ty = 85 + 72 * Math.sin(r) - 23 * Math.cos(r);
-        const d = `M${tx.toFixed(1)} ${ty.toFixed(1)}Q${(tx + 6).toFixed(1)} ${((ty + top) / 2).toFixed(1)} 150 ${top}`;
-        for (const line of stream.children) line.setAttribute('d', d);
-        stream.style.opacity = pouring ? 1 : 0;
-        api.meter(full);
-        if (full >= 1) {
-          finished = true;
-          stream.style.opacity = 0;
-          scene.classList.add('full');
-          api.done();
+      const GOAL = 8;
+      const pad = document.createElement('div');
+      pad.className = 'swipe';
+      area.append(pad);
+      let done = 0, want = null, from = null, last = -1, timer;
+      const next = () => {
+        let k;
+        do k = Math.floor(Math.random() * 4); while (k === last);
+        last = k;
+        const flip = done > 0 && Math.random() < 0.4; // red arrows: swipe the other way
+        const [dx, dy, angle] = SWIPES[k];
+        want = flip ? [-dx, -dy] : [dx, dy];
+        pad.innerHTML = `<div class="sw${flip ? ' flip' : ''}" style="--a:${angle}deg;--c:${flip ? '#ff3f5f' : '#7fd65a'}">${ARROW}${flip ? `<b>${t.opposite}</b>` : ''}</div>`;
+      };
+      const judge = (x, y) => {
+        const card = pad.firstChild;
+        if (!want || !card) return;
+        const horizontal = Math.abs(x) > Math.abs(y);
+        const got = horizontal ? [Math.sign(x), 0] : [0, Math.sign(y)];
+        if (got[0] !== want[0] || got[1] !== want[1]) {
+          api.oops();
+          pad.classList.remove('nope');
+          void pad.offsetWidth;
+          pad.classList.add('nope');
+          return;
         }
+        play.tap();
+        want = null;
+        card.style.setProperty('--x', `${got[0] * 140}%`);
+        card.style.setProperty('--y', `${got[1] * 140}%`);
+        card.classList.add('gone');
+        api.meter(++done / GOAL);
+        if (done >= GOAL) api.done();
+        else timer = setTimeout(next, 160);
+      };
+      pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); from = [e.clientX, e.clientY]; });
+      pad.addEventListener('pointermove', (e) => {
+        if (!from) return;
+        const x = e.clientX - from[0], y = e.clientY - from[1];
+        if (Math.hypot(x, y) < pad.clientWidth * 0.12) return; // judged as soon as the finger has clearly moved
+        from = null;
+        judge(x, y);
       });
+      const lift = () => { from = null; };
+      pad.addEventListener('pointerup', lift);
+      pad.addEventListener('pointercancel', lift);
+      next();
+      return () => clearTimeout(timer);
     },
   },
   {
