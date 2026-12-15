@@ -111,6 +111,23 @@ const BALLOONS = ['#ff3f5f', '#3fc1f7', '#ffd21f', '#7fd65a', '#b58cff', '#ff8fc
 
 const WIRE_COLORS = ['#ff3f5f', '#2d8cff', '#ffd21f', '#3fb950']; // same order as t.wires
 
+/** An upside-down striped paper cup for the shell game. */
+const CUP = `<svg class="mug" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#2a1840" stroke-width="5" stroke-linejoin="round">
+  <path d="M24 10h52l14 76H10z" fill="#ff3f5f"/>
+  <path d="M30 26h40M27 46h46M23 66h54" fill="none" stroke="#fff8ea" stroke-width="7" stroke-linecap="round"/>
+  <rect x="5" y="82" width="90" height="13" rx="5" fill="#ffd21f"/>
+  <ellipse cx="50" cy="10" rx="26" ry="4" fill="#c42848"/></g>
+  <path d="M33 18 22 74" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".45"/></svg>`;
+
+/** A woven basket for catching falling friends. */
+const BASKET = `<svg viewBox="0 0 100 62" aria-hidden="true"><g stroke="#2a1840" stroke-width="5" stroke-linejoin="round">
+  <path d="M8 16h84l-10 42H18z" fill="#c77d3a"/>
+  <path d="M14 32h72M18 46h64M34 18l4 38M50 18v38M66 18l-4 38" fill="none" stroke="#8a4b2a" stroke-width="4"/>
+  <path d="M8 16h84l-10 42H18z" fill="none"/>
+  <rect x="3" y="7" width="94" height="12" rx="6" fill="#e9a25a"/></g></svg>`;
+
+const LAMPS = ['#ff3f5f', '#3fc1f7', '#ffd21f', '#7fd65a'];
+
 export const TASKS = [
   {
     id: 'tap', kind: 'touch',
@@ -636,6 +653,321 @@ export const TASKS = [
         h.head.classList.add('up');
       });
     },
+  },
+  {
+    id: 'cups', kind: 'touch',
+    start(area, api) {
+      const table = document.createElement('div');
+      table.className = 'cups';
+      const slots = [0, 1, 2]; // where each cup stands
+      const cups = slots.map((i) => {
+        const b = button('cup', `<span class="under">${bomb('calm')}</span>${CUP}`);
+        b.ariaLabel = String(i + 1);
+        table.append(b);
+        return b;
+      });
+      const place = () => cups.forEach((c, i) => c.style.setProperty('--p', slots[i]));
+      let timers = [], ready = false, swaps = 5;
+      const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+      const round = () => {
+        ready = false;
+        const under = Math.floor(Math.random() * 3);
+        cups.forEach((c, i) => { c.classList.toggle('has', i === under); c.classList.remove('lift'); });
+        table.classList.add('show'); // a look at where the bomb is
+        later(1100, () => {
+          table.classList.remove('show');
+          let k = 0;
+          const swap = () => {
+            if (k++ >= swaps) { ready = true; return; }
+            const a = Math.floor(Math.random() * 3), b = (a + 1 + Math.floor(Math.random() * 2)) % 3;
+            [slots[a], slots[b]] = [slots[b], slots[a]];
+            cups[a].classList.toggle('front', true);
+            cups[b].classList.toggle('front', false);
+            place();
+            later(Math.max(230, 400 - swaps * 15), swap);
+          };
+          later(450, swap);
+        });
+      };
+      cups.forEach((c) => onTap(c, () => {
+        if (!ready) return;
+        ready = false;
+        c.classList.add('lift');
+        if (c.classList.contains('has')) { later(350, api.done); return; }
+        api.oops();
+        later(450, () => cups.forEach((d) => d.classList.toggle('lift', d.classList.contains('has'))));
+        swaps += 1;
+        later(1500, round);
+      }));
+      place();
+      area.append(table);
+      round();
+      return () => timers.forEach(clearTimeout);
+    },
+  },
+  {
+    id: 'simon', kind: 'touch',
+    start(area, api) {
+      const box = document.createElement('div');
+      box.className = 'simon wait';
+      const pads = LAMPS.map((c, i) => {
+        const b = button('lamp', '');
+        b.style.setProperty('--c', c);
+        b.ariaLabel = String(i + 1);
+        box.append(b);
+        return b;
+      });
+      const seq = [];
+      while (seq.length < 4) {
+        const i = Math.floor(Math.random() * 4);
+        if (i !== seq.at(-1)) seq.push(i);
+      }
+      let at = 0;
+      const timers = [];
+      const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+      const flash = (i, ms = 320) => {
+        pads[i].classList.add('lit');
+        play.note(i);
+        later(ms, () => pads[i].classList.remove('lit'));
+      };
+      const replay = () => {
+        box.classList.add('wait');
+        at = 0;
+        seq.forEach((i, k) => later(450 + k * 560, () => flash(i)));
+        later(450 + seq.length * 560, () => box.classList.remove('wait'));
+      };
+      pads.forEach((b, i) => onTap(b, () => {
+        if (box.classList.contains('wait')) return;
+        flash(i, 180);
+        if (i !== seq[at]) {
+          api.oops();
+          box.classList.add('wait');
+          later(500, replay);
+          return;
+        }
+        api.meter(++at / seq.length);
+        if (at === seq.length) api.done();
+      }));
+      area.append(box);
+      replay();
+      return () => timers.forEach(clearTimeout);
+    },
+  },
+  {
+    id: 'wait', kind: 'touch',
+    start(area, api) {
+      const GOAL = 3;
+      const b = button('dome', '');
+      let hits = 0, left = 0, go = false;
+      const arm = () => {
+        go = false;
+        left = 0.8 + Math.random() * 1.9;
+        b.classList.remove('go');
+        b.textContent = t.wait;
+      };
+      api.every((dt) => {
+        if (go || (left -= dt) > 0) return;
+        go = true;
+        b.classList.add('go');
+        b.textContent = t.now;
+      });
+      onTap(b, () => {
+        if (!go) { api.oops(); arm(); return; }
+        play.tap();
+        api.meter(++hits / GOAL);
+        if (hits >= GOAL) api.done(); else arm();
+      });
+      arm();
+      area.append(b);
+    },
+  },
+  {
+    id: 'dial', kind: 'touch',
+    start(area, api) {
+      const combo = [];
+      while (combo.length < 3) {
+        const d = 1 + Math.floor(Math.random() * 9);
+        if (d !== combo.at(-1)) combo.push(d);
+      }
+      const sign = document.createElement('p');
+      sign.className = 'sign combo';
+      sign.innerHTML = combo.map((d) => `<span>${d}</span>`).join('');
+      const marks = [...sign.children];
+      marks[0].className = 'now';
+      const dial = document.createElement('div');
+      dial.className = 'dial';
+      const digits = Array.from({ length: 10 }, (_, d) => {
+        const a = (d * 36 * Math.PI) / 180;
+        return `<text x="${(34 * Math.sin(a)).toFixed(1)}" y="${(-34 * Math.cos(a) + 5).toFixed(1)}">${d}</text>`;
+      }).join('');
+      const ticks = Array.from({ length: 10 }, (_, d) => `<path d="M0-47v5" transform="rotate(${d * 36 + 18})"/>`).join('');
+      dial.innerHTML = `<b></b><svg viewBox="-50 -50 100 100" aria-hidden="true">
+        <circle r="47" fill="#43305f" stroke="#2a1840" stroke-width="4"/>
+        <g stroke="#fff8ea" stroke-width="2" opacity=".5">${ticks}</g>
+        <g fill="#fff8ea" font-family="Titan One, sans-serif" font-size="14" text-anchor="middle">${digits}</g>
+        <circle r="20" fill="#d9cbe6" stroke="#2a1840" stroke-width="4"/>
+        <path d="M-12-3h24v6h-24z" fill="#8d7aa3" stroke="#2a1840" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>`;
+      const face = dial.lastChild;
+      let rot = 0, last = null, at = 0, shown = 0;
+      const digitNow = () => ((Math.round(-rot / 36) % 10) + 10) % 10;
+      const angle = (e) => {
+        const r = dial.getBoundingClientRect();
+        return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+      };
+      dial.addEventListener('pointerdown', (e) => { dial.setPointerCapture(e.pointerId); last = angle(e); });
+      dial.addEventListener('pointermove', (e) => {
+        if (last === null) return;
+        const a = angle(e);
+        rot += ((a - last + 540) % 360) - 180;
+        last = a;
+        face.style.rotate = `${rot}deg`;
+        const n = digitNow();
+        if (n !== shown) { shown = n; play.tick(n % 2 === 0); }
+      });
+      const release = () => {
+        if (last === null) return;
+        last = null;
+        rot = Math.round(rot / 36) * 36; // clicks into place
+        face.style.rotate = `${rot}deg`;
+        if (digitNow() !== combo[at]) return;
+        play.tap();
+        marks[at].className = 'ok';
+        api.meter(++at / combo.length);
+        if (at === combo.length) api.done();
+        else marks[at].className = 'now';
+      };
+      dial.addEventListener('pointerup', release);
+      dial.addEventListener('pointercancel', release);
+      area.append(sign, dial);
+    },
+  },
+  {
+    id: 'catch', kind: 'touch',
+    start(area, api) {
+      const GOAL = 5, ids = Object.keys(COLORS);
+      const field = document.createElement('div');
+      field.className = 'catch';
+      field.innerHTML = `<div class="basket">${BASKET}</div>`;
+      const basket = field.firstChild;
+      let bx = 50, caught = 0, wait = 0.3;
+      const drops = [];
+      const move = (e) => {
+        const r = field.getBoundingClientRect();
+        bx = Math.max(13, Math.min(87, ((e.clientX - r.left) / r.width) * 100));
+        basket.style.left = `${bx}%`;
+      };
+      field.addEventListener('pointerdown', (e) => { field.setPointerCapture(e.pointerId); move(e); });
+      field.addEventListener('pointermove', move);
+      const drop = (d) => { d.el.remove(); drops.splice(drops.indexOf(d), 1); };
+      api.every((dt) => {
+        if ((wait -= dt) <= 0) {
+          wait = 0.55 + Math.random() * 0.4;
+          const bad = caught > 0 && Math.random() < 0.32;
+          const el = document.createElement('div');
+          el.className = 'drop';
+          el.innerHTML = bad ? bomb('nervous') : character(pick(ids));
+          const d = { el, bad, x: 10 + Math.random() * 80, y: -10, v: 30 + Math.random() * 18 };
+          drops.push(d);
+          field.append(el);
+        }
+        for (const d of [...drops]) {
+          d.y += d.v * dt;
+          if (d.y >= 78 && d.y <= 92 && Math.abs(d.x - bx) < 14) {
+            drop(d);
+            if (d.bad) { api.oops(); continue; }
+            play.tap();
+            basket.classList.remove('got');
+            void basket.offsetWidth;
+            basket.classList.add('got');
+            api.meter(++caught / GOAL);
+            if (caught >= GOAL) api.done();
+          } else if (d.y > 112) drop(d);
+          else d.el.style.cssText = `left:${d.x}%;top:${d.y}%`;
+        }
+      });
+      area.append(field);
+    },
+  },
+  {
+    id: 'trace', kind: 'touch',
+    start(area, api) {
+      // a winding road from the bottom to the top, a new one every time
+      const pts = [[30 + Math.random() * 40, 120]];
+      let leftSide = Math.random() < 0.5;
+      for (let i = 1; i <= 5; i++) {
+        pts.push([leftSide ? 14 + Math.random() * 22 : 64 + Math.random() * 22, 120 - i * 21.5]);
+        leftSide = !leftSide;
+      }
+      const samples = [];
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 1.5);
+        for (let k = 0; k < n; k++) samples.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n]);
+      }
+      samples.push(pts.at(-1));
+      const line = pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
+      const [ex, ey] = pts.at(-1), [sx, sy] = pts[0];
+      area.innerHTML = `<svg class="trace" viewBox="0 0 100 132" aria-hidden="true">
+        <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+          <polyline points="${line}" stroke="#2a1840" stroke-width="20"/>
+          <polyline class="road" points="${line}" stroke="#43305f" stroke-width="14"/>
+          <polyline points="${line}" stroke="#fff8ea" stroke-width="1.6" stroke-dasharray="4 4" opacity=".6"/>
+          <polyline class="done" points="" stroke="#7fd65a" stroke-width="9"/>
+        </g>
+        <circle cx="${sx}" cy="${sy}" r="7" fill="#7fd65a" stroke="#2a1840" stroke-width="3"/>
+        <g transform="translate(${ex} ${ey})" stroke="#2a1840" stroke-width="3" stroke-linejoin="round">
+          <path d="M-1 4V-16" stroke-linecap="round"/><path d="M-1-16h13l-4 5 4 5H-1z" fill="#ff3f5f"/>
+        </g>
+        <circle class="tip" cx="${sx}" cy="${sy}" r="5" fill="#fff8ea" stroke="#2a1840" stroke-width="2.5"/>
+      </svg>`;
+      const svg = area.firstChild, done = svg.querySelector('.done'), tip = svg.querySelector('.tip');
+      let idx = 0, on = false;
+      const at = (e) => {
+        const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        return [p.x, p.y];
+      };
+      const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const draw = () => {
+        done.setAttribute('points', samples.slice(0, idx + 1).map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '));
+        tip.setAttribute('cx', samples[idx][0]);
+        tip.setAttribute('cy', samples[idx][1]);
+        api.meter(idx / (samples.length - 1));
+      };
+      svg.addEventListener('pointerdown', (e) => {
+        if (far(at(e), samples[idx]) > 13) return;
+        on = true;
+        svg.setPointerCapture(e.pointerId);
+        svg.classList.remove('nope');
+      });
+      svg.addEventListener('pointermove', (e) => {
+        if (!on) return;
+        const p = at(e);
+        let best = idx, gap = Infinity;
+        for (let j = Math.max(0, idx - 8); j < Math.min(samples.length, idx + 30); j++) {
+          const d = far(p, samples[j]);
+          if (d < gap) { gap = d; best = j; }
+        }
+        if (gap > 11) { // off the road: carry on from where you left it
+          on = false;
+          api.oops();
+          svg.classList.remove('nope');
+          void svg.getBoundingClientRect();
+          svg.classList.add('nope');
+          return;
+        }
+        if (best <= idx) return;
+        idx = best;
+        draw();
+        if (idx >= samples.length - 4) { on = false; api.done(); } // close enough to the flag
+      });
+      const lift = () => { on = false; };
+      svg.addEventListener('pointerup', lift);
+      svg.addEventListener('pointercancel', lift);
+    },
+  },
+  {
+    id: 'act', kind: 'table',
+    start: (area, api) => tableJob(area, api, pick(t.acts), true),
   },
   {
     id: 'candles', kind: 'sound', needs: mic,

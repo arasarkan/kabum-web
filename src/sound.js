@@ -42,5 +42,6 @@ export const play = {
   good: () => [660, 880, 1320].forEach((f, i) => tone(f, i * 0.07, 0.16)),
   bad: () => tone(190, 0, 0.3, { type: 'sawtooth', gain: 0.14, slide: 0.6 }),
   boom: () => { crash(1.4, 0.9); tone(110, 0, 0.9, { type: 'sine', gain: 0.6, slide: 0.3 }); },
+  note: (i) => tone([523, 659, 784, 1047][i], 0, 0.3, { gain: 0.18 }),
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.28)),
 };

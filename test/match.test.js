@@ -131,3 +131,42 @@ test('bigger groups get fewer lives, so a match never drags on', () => {
     assert.ok(fewest >= 3 && most <= 9, `${n} players: ${fewest}–${most} rounds`);
   }
 });
+
+test('a task that just came up stays away for at least half a deck, across matches too', () => {
+  const history = { played: {}, recent: [] };
+  const tasks = Array.from({ length: 26 }, (_, i) => ({ id: `t${i}` }));
+  const r = seeded(17), seen = [];
+  for (let game = 0; game < 30; game++) {
+    const m = new Match(['a', 'b', 'c', 'd'], r, history);
+    for (let i = 10 + Math.floor(r() * 30); i > 0; i--) {
+      seen.push(m.pickTask(tasks).id);
+      if (r() < 0.5) m.pass();
+    }
+  }
+  for (let i = 0; i < seen.length; i++) {
+    const again = seen.indexOf(seen[i], i + 1);
+    if (again > 0) assert.ok(again - i > 13, `${seen[i]} came back after ${again - i}`);
+  }
+  const counts = Object.values(history.played);
+  assert.ok(Math.max(...counts) - Math.min(...counts) <= 1);
+});
+
+test('each player gets jobs they have not had yet in this match', () => {
+  const tasks = Array.from({ length: 26 }, (_, i) => ({ id: `t${i}` }));
+  const m = new Match(['a', 'b', 'c'], seeded(8));
+  const mine = { a: [], b: [], c: [] };
+  for (let i = 0; i < 60; i++) {
+    mine[m.current.id].push(m.pickTask(tasks).id);
+    m.pass();
+  }
+  // a preference, not a rule: the deck's evenness comes first
+  for (const list of Object.values(mine)) assert.ok(new Set(list).size >= list.length - 1, String(list));
+});
+
+test('an old saved history with only the last task still works', () => {
+  const history = { played: { a: 1, b: 1, c: 0 }, last: 'b' };
+  const m = new Match(['a', 'b'], seeded(6), history);
+  assert.equal(m.pickTask([...'abc'].map((id) => ({ id }))).id, 'c');
+  assert.deepEqual(history.recent, ['c', 'b']);
+  assert.ok(!('last' in history));
+});

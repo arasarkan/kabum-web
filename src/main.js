@@ -47,7 +47,7 @@ function loadDeck() {
     const d = JSON.parse(localStorage.getItem('kabum-deck'));
     if (d && typeof d.played === 'object') return d;
   } catch { /* fall through */ }
-  return { played: {}, last: null };
+  return { played: {}, recent: [] };
 }
 const deck = loadDeck();
 function saveDeck() {
@@ -420,6 +420,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Pinching must never zoom the game: the page settings stop it on Android, iPhones need these too.
+for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
 // ---------- clock ----------
 
