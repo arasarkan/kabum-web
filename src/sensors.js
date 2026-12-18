@@ -38,8 +38,10 @@ let stream, analyser, samples;
 async function openMic(ctx) {
   if (listening) return;
   try {
+    // No echo cancellation: on Android it switches the phone into call mode, which turns the game's
+    // sound down and hands the volume buttons to the call volume. The sound jobs keep the game quiet anyway.
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
     analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;

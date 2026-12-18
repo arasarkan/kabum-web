@@ -1,5 +1,6 @@
 package io.github.arasarkan.kabum;
 
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.view.WindowManager;
 import androidx.activity.EdgeToEdge;
@@ -16,6 +17,8 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         // The phone lies on the table between turns: keep the screen awake.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // The volume buttons change the game's sound, never the ringer, even between sounds.
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         hideBars();
     }
 
